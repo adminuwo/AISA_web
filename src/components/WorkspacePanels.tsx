@@ -23,16 +23,19 @@ import {
   Languages,
   Laptop,
   Layers,
+  Loader2,
   Lock,
   LogIn,
   LogOut,
   Palette,
+  Play,
   Plus,
   Search,
   Shield,
   ShieldCheck,
   Smartphone,
   Sparkles,
+  Square,
   Trash2,
   Volume2,
   X,
@@ -47,6 +50,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePopup } from '@/context/PopupContext';
 import { AppThemeName, useTheme } from '@/context/ThemeContext';
+import { voiceApi } from '@/services/aiMallApi';
 import {
   ActiveDeviceSession,
   UserMemoryItem,
@@ -64,9 +68,11 @@ import {
   uploadUserAvatar,
 } from '@/services/userWorkspaceApi';
 import {
+  AISA_NEURAL_VOICES,
   VOICE_PITCH_OPTIONS,
   VOICE_PRESETS,
   VOICE_SPEED_OPTIONS,
+  getNeuralVoiceById,
   getSamplePhraseForLanguage,
 } from '@/utils/voiceSettings';
 import { pickFileWithSafeStartDir } from '@/utils/webFilePicker';
@@ -391,6 +397,9 @@ export function SettingsPanel({
         setSaveHistory(profile.personalizations.saveHistory !== false);
         setMemoryEnabled(profile.personalizations.memoryEnabled !== false);
         setReferenceChatHistory(profile.personalizations.referenceChatHistory !== false);
+        if (typeof profile.personalizations.voiceId === 'string' && profile.personalizations.voiceId.trim()) {
+          setVoicePref({ voiceIdentifier: profile.personalizations.voiceId.trim().toLowerCase() });
+        }
       }
       if (memoryRes) {
         setMemories(memoryRes.memories);
@@ -655,28 +664,91 @@ export function SettingsPanel({
     }
   };
 
-  const handleTestVoice = () => {
+  const [previewingVoiceId, setPreviewingVoiceId] = useState<string | null>(null);
+  const [loadingPreviewVoiceId, setLoadingPreviewVoiceId] = useState<string | null>(null);
+  const testAudioRef = useRef<HTMLAudioElement | null>(null);
+  const previewSeqRef = useRef(0);
+
+  const selectedNeuralVoice = getNeuralVoiceById(
+    voicePref.voiceIdentifier || String(user?.personalizations?.voiceId || '')
+  );
+
+  const stopPreviewVoice = useCallback(() => {
+    previewSeqRef.current += 1;
+    setPreviewingVoiceId(null);
+    setLoadingPreviewVoiceId(null);
+    if (testAudioRef.current) {
+      testAudioRef.current.pause();
+      testAudioRef.current = null;
+    }
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  const handleSelectNeuralVoice = async (voiceId: string) => {
+    setVoicePref({ voiceIdentifier: voiceId });
+    if (!isAuthenticated) return;
+    const nextP = { ...(user?.personalizations || {}), voiceId };
+    updateLocalUser({ personalizations: nextP });
+    try {
+      await updatePersonalizations(nextP);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handlePreviewNeuralVoice = async (voiceId: string) => {
+    if (previewingVoiceId === voiceId || loadingPreviewVoiceId === voiceId) {
+      stopPreviewVoice();
+      return;
+    }
+    stopPreviewVoice();
+    const seq = previewSeqRef.current;
+    const voice = getNeuralVoiceById(voiceId);
+    const sample =
+      language.code === 'en'
+        ? `Hi, I am ${voice.name}, your AISA voice assistant. How can I help you today?`
+        : getSamplePhraseForLanguage(language.code);
+
+    setLoadingPreviewVoiceId(voiceId);
+    try {
+      const dataUri = await voiceApi.synthesizeSpeechDataUri(sample, language.ttsLocale || 'en-IN', {
+        voiceId: voice.id,
+        rate: voicePref.rate || 1,
+        pitch: voicePref.pitch || 1,
+      });
+      if (previewSeqRef.current !== seq) return;
+      setLoadingPreviewVoiceId(null);
+      setPreviewingVoiceId(voiceId);
+      const audio = new Audio(dataUri);
+      testAudioRef.current = audio;
+      audio.onended = () => {
+        if (previewSeqRef.current === seq) setPreviewingVoiceId(null);
+      };
+      audio.onerror = () => {
+        if (previewSeqRef.current === seq) setPreviewingVoiceId(null);
+      };
+      await audio.play();
+      return;
+    } catch {
+      if (previewSeqRef.current !== seq) return;
+      setLoadingPreviewVoiceId(null);
+    }
+
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(getSamplePhraseForLanguage(language.code));
+    setPreviewingVoiceId(voiceId);
+    const utter = new SpeechSynthesisUtterance(sample);
     utter.lang = language.ttsLocale || 'en-IN';
     utter.rate = voicePref.rate || 1;
     utter.pitch = voicePref.pitch || 1;
-    const voices = window.speechSynthesis.getVoices();
-    const preferredVoice =
-      (voicePref.voiceIdentifier &&
-        voices.find(
-          (v) =>
-            v.voiceURI === voicePref.voiceIdentifier || v.name === voicePref.voiceIdentifier
-        )) ||
-      voices.find((v) => v.lang.toLowerCase() === (language.ttsLocale || 'en-IN').toLowerCase()) ||
-      voices.find((v) =>
-        v.lang.toLowerCase().startsWith((language.ttsLocale || 'en-IN').split('-')[0].toLowerCase())
-      );
-    if (preferredVoice) {
-      utter.voice = preferredVoice;
-    }
+    utter.onend = () => setPreviewingVoiceId(null);
+    utter.onerror = () => setPreviewingVoiceId(null);
     window.speechSynthesis.speak(utter);
+  };
+
+  const handleTestVoice = async () => {
+    await handlePreviewNeuralVoice(selectedNeuralVoice.id);
   };
 
   const handleDeleteAccount = async () => {
@@ -1225,6 +1297,86 @@ export function SettingsPanel({
             className="space-y-3 rounded-2xl border p-3.5"
             style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
           >
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold" style={{ color: 'var(--text-dark)' }}>
+                  Choose AISA™ Agent Voice
+                </span>
+                <span
+                  className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
+                >
+                  {selectedNeuralVoice.name} • {selectedNeuralVoice.accent}
+                </span>
+              </div>
+              <div className="grid max-h-60 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
+                {AISA_NEURAL_VOICES.map((v) => {
+                  const isSelected = selectedNeuralVoice.id === v.id;
+                  const isLoading = loadingPreviewVoiceId === v.id;
+                  const isPlaying = previewingVoiceId === v.id;
+                  return (
+                    <div
+                      key={v.id}
+                      onClick={() => void handleSelectNeuralVoice(v.id)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          void handleSelectNeuralVoice(v.id);
+                        }
+                      }}
+                      className="flex cursor-pointer items-center justify-between gap-2 rounded-xl border p-2.5 transition hover:opacity-95"
+                      style={{
+                        background: isSelected ? 'var(--pill-bg)' : 'var(--input-bg)',
+                        borderColor: isSelected ? 'var(--primary)' : 'var(--border-light)',
+                      }}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="truncate text-xs font-extrabold"
+                            style={{ color: 'var(--text-dark)' }}
+                          >
+                            {v.name}
+                          </span>
+                          {isSelected && (
+                            <Check className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--primary)' }} />
+                          )}
+                        </div>
+                        <div className="truncate text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {v.tagline} • {v.accent} {v.gender === 'MALE' ? 'Male' : 'Female'}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void handlePreviewNeuralVoice(v.id);
+                        }}
+                        aria-label={`Preview ${v.name}`}
+                        title={`Preview ${v.name}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition hover:opacity-90"
+                        style={{
+                          background: isPlaying ? 'var(--primary)' : 'var(--surface-bg)',
+                          borderColor: isPlaying ? 'var(--primary)' : 'var(--border-light)',
+                          color: isPlaying ? '#FFFFFF' : 'var(--primary-text)',
+                        }}
+                      >
+                        {isLoading ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : isPlaying ? (
+                          <Square className="h-3 w-3" />
+                        ) : (
+                          <Play className="h-3 w-3" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="mb-1 block text-[10px] font-semibold" style={{ color: 'var(--text-muted)' }}>

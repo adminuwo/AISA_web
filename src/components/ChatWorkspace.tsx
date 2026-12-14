@@ -19,6 +19,7 @@ import {
   Folder,
   History,
   Image as ImageIcon,
+  Loader2,
   Lock,
   MessageSquare,
   Mic,
@@ -44,10 +45,8 @@ import { MarkdownMessage } from '@/components/MarkdownMessage';
 import { MarketplaceClient } from '@/components/MarketplaceClient';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import {
-  buildClarifyingSystemInstruction,
-  parseClarifyingMessage,
-} from '@/utils/clarifyingQuestions';
+import { parseClarifyingMessage, buildClarifyingSystemInstruction } from '@/utils/clarifyingQuestions';
+import { getNeuralVoiceById } from '@/utils/voiceSettings';
 import { pickFileWithSafeStartDir } from '@/utils/webFilePicker';
 import { LanguageCode } from '@/constants/i18n';
 import {
@@ -228,6 +227,8 @@ export function ChatWorkspace({
   const [isRecording, setIsRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
   const [speakingId, setSpeakingId] = useState<string | null>(null);
+  const [synthesizingId, setSynthesizingId] = useState<string | null>(null);
+  const ttsSeqRef = useRef(0);
 
   const [pinModal, setPinModal] = useState<{
     mode: 'setup' | 'unlock';
@@ -309,7 +310,9 @@ export function ChatWorkspace({
   }, [refreshSessions]);
 
   const stopSpeaking = useCallback(() => {
+    ttsSeqRef.current += 1;
     setSpeakingId(null);
+    setSynthesizingId(null);
     if (audioElRef.current) {
       audioElRef.current.pause();
       audioElRef.current = null;
@@ -321,24 +324,43 @@ export function ChatWorkspace({
 
   const speakText = useCallback(
     async (msgId: string, text: string) => {
-      if (speakingId === msgId) {
+      if (speakingId === msgId || synthesizingId === msgId) {
         stopSpeaking();
         return;
       }
       stopSpeaking();
-      setSpeakingId(msgId);
+      const seq = ttsSeqRef.current;
+      setSynthesizingId(msgId);
       const parsedForSpeech = parseClarifyingMessage(text, languageCode);
-      const clean = parsedForSpeech.spokenText.replace(/[#*`>_]/g, '').slice(0, 2200);
+      const clean = parsedForSpeech.spokenText.slice(0, 2400).trim();
       try {
-        const dataUri = await voiceApi.synthesizeSpeechDataUri(clean, language.ttsLocale);
+        const selectedVoice = getNeuralVoiceById(
+          voicePref.voiceIdentifier || String(user?.personalizations?.voiceId || '')
+        );
+        const dataUri = await voiceApi.synthesizeSpeechDataUri(clean, language.ttsLocale, {
+          voiceId: selectedVoice.id,
+          rate: voicePref.rate || 1.0,
+          pitch: voicePref.pitch || 1.0,
+        });
+        if (ttsSeqRef.current !== seq) return;
+        setSynthesizingId(null);
+        setSpeakingId(msgId);
         const audio = new Audio(dataUri);
         audioElRef.current = audio;
-        audio.onended = () => setSpeakingId(null);
-        audio.onerror = () => setSpeakingId(null);
+        audio.onended = () => {
+          if (ttsSeqRef.current === seq) setSpeakingId(null);
+        };
+        audio.onerror = () => {
+          if (ttsSeqRef.current === seq) setSpeakingId(null);
+        };
         await audio.play();
       } catch {
+        if (ttsSeqRef.current !== seq) return;
+        setSynthesizingId(null);
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-          const utter = new SpeechSynthesisUtterance(clean);
+          setSpeakingId(msgId);
+          const fallbackText = clean.replace(/[#*`>_]/g, '');
+          const utter = new SpeechSynthesisUtterance(fallbackText);
           utter.lang = language.ttsLocale;
           utter.rate = voicePref.rate || 1;
           utter.pitch = voicePref.pitch || 1;
@@ -370,6 +392,8 @@ export function ChatWorkspace({
       languageCode,
       speakingId,
       stopSpeaking,
+      synthesizingId,
+      user?.personalizations?.voiceId,
       voicePref.pitch,
       voicePref.rate,
       voicePref.voiceIdentifier,
@@ -2283,12 +2307,16 @@ export function ChatWorkspace({
                         onClick={() => void speakText(msg.id, msg.text)}
                         className="rounded-lg p-1.5 transition hover:bg-black/5"
                         title={
-                          speakingId === msg.id
-                            ? t('stopAudio') || 'Stop speaking'
-                            : t('listen') || 'Read aloud'
+                          synthesizingId === msg.id
+                            ? 'Preparing voice...'
+                            : speakingId === msg.id
+                              ? t('stopAudio') || 'Stop speaking'
+                              : t('listen') || 'Read aloud'
                         }
                       >
-                        {speakingId === msg.id ? (
+                        {synthesizingId === msg.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" style={{ color: 'var(--primary)' }} />
+                        ) : speakingId === msg.id ? (
                           <Square className="h-3.5 w-3.5 text-rose-500" />
                         ) : (
                           <Volume2 className="h-3.5 w-3.5" />
