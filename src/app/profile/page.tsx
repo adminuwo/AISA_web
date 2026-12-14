@@ -4,6 +4,7 @@ import React from 'react';
 import { AppShell } from '@/components/AppShell';
 import { BackButton } from '@/components/BackButton';
 import { SettingsPanel } from '@/components/WorkspacePanels';
+import { AiProfileSettingsCard } from '@/components/AiProfileSettingsCard';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function ProfilePage() {
@@ -20,6 +21,8 @@ export default function ProfilePage() {
         <section className="aisa-card rounded-3xl p-5 sm:p-6">
           <SettingsPanel />
         </section>
+
+        <AiProfileSettingsCard />
       </div>
     </AppShell>
   );

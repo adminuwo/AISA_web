@@ -204,7 +204,7 @@ export function ChatWorkspace({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, updateLocalUser } = useAuth();
   const { language, languageCode, voicePref, t } = useLanguage();
 
   const [sessions, setSessions] = useState<ChatSession[]>([]);
@@ -489,6 +489,19 @@ export function ChatWorkspace({
         setMessages((prev) => [...prev, aiMsg]);
         setActiveSessionId(res.sessionId);
         void refreshSessions();
+        if (
+          isAuthenticated &&
+          user?.personalizations?.onboardingCompleted !== true &&
+          user?.personalizations?.onboardingSnoozed
+        ) {
+          const nextCount = Number(user.personalizations.chatsSinceOnboardingSkip || 0) + 1;
+          updateLocalUser({
+            personalizations: {
+              ...user.personalizations,
+              chatsSinceOnboardingSkip: nextCount,
+            },
+          });
+        }
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : 'Unable to reach AISA right now.';

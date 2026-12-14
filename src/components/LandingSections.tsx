@@ -572,7 +572,7 @@ export function LandingSections() {
               {MALL_CATEGORIES.join('  ·  ')}
             </p>
             <Link
-              href="/chat"
+              href="/marketplace"
               className="mt-8 inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:opacity-95"
               style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
             >
