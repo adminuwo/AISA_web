@@ -158,7 +158,7 @@ export default function SignupPage() {
   return (
     <div className="aisa-gradient-bg flex min-h-screen flex-col items-center justify-center px-4 py-3">
       <div
-        className="w-full max-w-xl rounded-3xl border p-5 shadow-xl sm:px-7 sm:py-5"
+        className="w-full max-w-md rounded-3xl border p-5 shadow-xl sm:px-7 sm:py-5"
         style={{
           background: 'var(--modal-gradient)',
           borderColor: 'var(--card-border)',
@@ -252,7 +252,7 @@ export default function SignupPage() {
         ) : (
           <>
             <form onSubmit={handleSignup} className="space-y-2.5">
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="w-full">
                 {/* Full Name */}
                 <div>
                   <label
@@ -280,40 +280,6 @@ export default function SignupPage() {
                       className="w-full bg-transparent text-xs outline-none placeholder:text-slate-400 sm:text-sm"
                       style={{ color: 'var(--text-dark)' }}
                     />
-                  </div>
-                </div>
-
-                {/* Role */}
-                <div>
-                  <label
-                    className="mb-1 block text-[11px] font-bold uppercase tracking-wide"
-                    style={{ color: 'var(--text-dark)' }}
-                  >
-                    {t('whoAreYou') || 'Who are you?'}
-                  </label>
-                  <div
-                    className="flex items-center gap-2 rounded-2xl border px-2.5 py-1.5 shadow-xs"
-                    style={{ background: 'var(--input-bg)', borderColor: 'var(--card-border)' }}
-                  >
-                    <span
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl"
-                      style={{ background: 'var(--pill-bg)', color: 'var(--primary)' }}
-                    >
-                      <Briefcase className="h-3.5 w-3.5" />
-                    </span>
-                    <select
-                      value={role}
-                      onChange={(e) => setRole(e.target.value)}
-                      className="w-full bg-transparent text-xs outline-none sm:text-sm"
-                      style={{ color: 'var(--text-dark)' }}
-                    >
-                      <option value="">{t('selectRolePlaceholder') || 'Select your role'}</option>
-                      {ROLE_OPTIONS.map((r) => (
-                        <option key={r.value} value={r.value}>
-                          {t(r.labelKey) || r.value}
-                        </option>
-                      ))}
-                    </select>
                   </div>
                 </div>
               </div>
@@ -348,7 +314,7 @@ export default function SignupPage() {
                 </div>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
+              <div className="w-full">
                 {/* Email */}
                 <div>
                   <label

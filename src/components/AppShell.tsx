@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Diamond,
+  Loader2,
   Lock,
   Menu,
   MessageSquare,
@@ -56,6 +57,7 @@ export function AppShell({
   const [activeModal, setActiveModal] = useState<'settings' | 'plan' | 'profile' | null>(null);
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [fallbackSessions, setFallbackSessions] = useState<ChatSession[]>([]);
+  const [loadingFallbackSessions, setLoadingFallbackSessions] = useState(false);
   const hasCustomSidebar = Boolean(sidebarExtra);
 
   useEffect(() => {
@@ -78,6 +80,7 @@ export function AppShell({
       return;
     }
     let mounted = true;
+    setLoadingFallbackSessions(true);
     (async () => {
       try {
         const list = await getChatSessions();
@@ -86,6 +89,8 @@ export function AppShell({
         }
       } catch {
         // Ignore
+      } finally {
+        if (mounted) setLoadingFallbackSessions(false);
       }
     })();
     return () => {
@@ -120,11 +125,7 @@ export function AppShell({
 
   const handleMarketplaceClick = () => {
     setMobileMenuOpen(false);
-    if (onMarketplace) {
-      onMarketplace();
-    } else {
-      router.push('/marketplace');
-    }
+    router.push('/marketplace');
   };
 
   const sidebarContent = (
@@ -277,6 +278,10 @@ export function AppShell({
                 <p className="px-1 py-2 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   {t('signInToViewChats') || 'Sign in to save and view your chats.'}
                 </p>
+              ) : loadingFallbackSessions ? (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
+                </div>
               ) : fallbackSessions.length === 0 ? (
                 <p className="px-1 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>
                   {t('noSavedChats') || 'No saved chats yet.'}

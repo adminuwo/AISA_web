@@ -287,7 +287,7 @@ export async function sendChatMessage(
     }>();
     const shouldSaveHistory = storedUser?.personalizations?.saveHistory !== false;
 
-    if (shouldSaveHistory && getAuthToken()) {
+    if (shouldSaveHistory) {
       await apiClient.post(`/chat/${encodeURIComponent(sid)}/message`, {
         title: sessionTitle,
         message: {
