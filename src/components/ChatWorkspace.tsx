@@ -445,7 +445,7 @@ export function ChatWorkspace({
       setMessages(nextMessages);
 
       try {
-        const history = baseMessages.slice(-12).map((m) => ({
+        const history = baseMessages.slice(-24).map((m) => ({
           role: m.role,
           content: m.text,
         }));

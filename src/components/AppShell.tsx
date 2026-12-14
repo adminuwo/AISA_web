@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { BackButton } from '@/components/BackButton';
+import { UserAvatar } from '@/components/UserAvatar';
 import { PlansPanel, ProfilePanel, SettingsPanel } from '@/components/WorkspacePanels';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -387,24 +388,13 @@ export function AppShell({
               borderColor: 'var(--suggestion-border)',
             }}
           >
-            {user?.avatar ? (
-              <img
-                src={user.avatar}
-                alt={displayName}
-                className="h-7 w-7 rounded-full border-2 object-cover"
-                style={{ borderColor: 'var(--primary)' }}
-              />
-            ) : (
-              <span
-                className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-extrabold text-white"
-                style={{
-                  background: 'var(--primary)',
-                  borderColor: 'var(--primary)',
-                }}
-              >
-                {avatarLetter}
-              </span>
-            )}
+            <UserAvatar
+              src={user?.avatar}
+              name={displayName}
+              fallbackText={avatarLetter}
+              sizeClassName="h-7 w-7"
+              textClassName="text-xs"
+            />
           </span>
           <span
             className="truncate text-[11px] font-semibold"
@@ -549,24 +539,13 @@ export function AppShell({
                 title={`${t('profileWordLabel') || 'Profile'} (${displayName})`}
                 aria-label={`${t('profileWordLabel') || 'Profile'} (${displayName})`}
               >
-                {user?.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={displayName}
-                    className="h-7 w-7 rounded-full border-2 object-cover"
-                    style={{ borderColor: 'var(--primary)' }}
-                  />
-                ) : (
-                  <span
-                    className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-extrabold text-white"
-                    style={{
-                      background: 'var(--primary)',
-                      borderColor: 'var(--primary)',
-                    }}
-                  >
-                    {avatarLetter}
-                  </span>
-                )}
+                <UserAvatar
+                  src={user?.avatar}
+                  name={displayName}
+                  fallbackText={avatarLetter}
+                  sizeClassName="h-7 w-7"
+                  textClassName="text-xs"
+                />
               </button>
             </div>
           </aside>
@@ -659,19 +638,15 @@ export function AppShell({
                     <Settings className="h-4 w-4" />
                   ) : activeModal === 'plan' ? (
                     <Diamond className="h-4 w-4" />
-                  ) : user?.avatar ? (
-                    <img
-                      src={user.avatar}
-                      alt={displayName}
-                      className="h-6 w-6 rounded-full object-cover"
-                    />
                   ) : (
-                    <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
-                      style={{ background: 'var(--primary)' }}
-                    >
-                      {avatarLetter}
-                    </span>
+                    <UserAvatar
+                      src={user?.avatar}
+                      name={displayName}
+                      fallbackText={avatarLetter}
+                      sizeClassName="h-6 w-6"
+                      textClassName="text-[11px]"
+                      bordered={false}
+                    />
                   )}
                 </span>
                 <h2 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>

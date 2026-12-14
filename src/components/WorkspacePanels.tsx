@@ -39,6 +39,7 @@ import { AboutAisaView } from '@/components/AboutAisaView';
 import { DEFAULT_HELP_FAQS, HelpClient } from '@/components/HelpClient';
 import { LegalPoliciesView } from '@/components/LegalPoliciesView';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
+import { UserAvatar } from '@/components/UserAvatar';
 import { COUNTRY_REGIONS } from '@/constants/i18n';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -620,21 +621,14 @@ export function SettingsPanel({
         >
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative">
-              {user?.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="h-16 w-16 rounded-full border-2 object-cover shadow-xs"
-                  style={{ borderColor: 'var(--primary)' }}
-                />
-              ) : (
-                <div
-                  className="flex h-16 w-16 items-center justify-center rounded-full text-lg font-extrabold text-white shadow-xs"
-                  style={{ background: 'var(--primary)' }}
-                >
-                  {(user?.name || 'U').slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                src={user?.avatar}
+                name={user?.name}
+                fallbackText={(user?.name || 'U').slice(0, 2).toUpperCase()}
+                sizeClassName="h-16 w-16"
+                textClassName="text-lg"
+                className="shadow-xs"
+              />
               <button
                 type="button"
                 onClick={() => void handleAvatarButtonClick()}
@@ -1474,16 +1468,14 @@ export function ProfilePanel({
         className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 shadow-sm"
         style={{ borderColor: 'var(--primary)' }}
       >
-        {user?.avatar ? (
-          <img src={user.avatar} alt={displayName} className="h-full w-full object-cover" />
-        ) : (
-          <span
-            className="flex h-full w-full items-center justify-center text-2xl font-extrabold text-white"
-            style={{ background: 'var(--primary)' }}
-          >
-            {avatarLetter}
-          </span>
-        )}
+        <UserAvatar
+          src={user?.avatar}
+          name={displayName}
+          fallbackText={avatarLetter}
+          sizeClassName="h-full w-full"
+          textClassName="text-2xl"
+          bordered={false}
+        />
       </div>
 
       <div>
