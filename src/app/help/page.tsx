@@ -2,7 +2,8 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { BackButton } from '@/components/BackButton';
 import { WebsiteShell } from '@/components/WebsiteShell';
-import { DEFAULT_HELP_FAQS, HelpClient } from '@/components/HelpClient';
+import { HelpClient } from '@/components/HelpClient';
+import { DEFAULT_HELP_FAQS } from '@/constants/helpFaqs';
 import { buildPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = buildPageMetadata({
