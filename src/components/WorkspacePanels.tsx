@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import {
   Activity,
   ArrowLeft,
+  Brain,
   Camera,
   Check,
   ChevronDown,
@@ -26,6 +27,7 @@ import {
   LogIn,
   LogOut,
   Palette,
+  Plus,
   Search,
   Shield,
   ShieldCheck,
@@ -39,6 +41,7 @@ import { AboutAisaView } from '@/components/AboutAisaView';
 import { DEFAULT_HELP_FAQS, HelpClient } from '@/components/HelpClient';
 import { LegalPoliciesView } from '@/components/LegalPoliciesView';
 import { ToggleSwitch } from '@/components/ToggleSwitch';
+import { UserAvatar } from '@/components/UserAvatar';
 import { COUNTRY_REGIONS } from '@/constants/i18n';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -47,9 +50,14 @@ import { usePopup } from '@/context/PopupContext';
 import { AppThemeName, useTheme } from '@/context/ThemeContext';
 import {
   ActiveDeviceSession,
+  UserMemoryItem,
+  addUserMemory,
   changeMyPassword,
+  clearUserMemories,
   deleteMyAccount,
+  deleteUserMemory,
   getActiveSessions,
+  getUserMemories,
   getUserProfile,
   revokeDeviceSession,
   updatePersonalizations,
@@ -318,10 +326,20 @@ export function SettingsPanel({
   const [saveHistory, setSaveHistory] = useState(
     user?.personalizations?.saveHistory !== false
   );
+  const [memoryEnabled, setMemoryEnabled] = useState(
+    user?.personalizations?.memoryEnabled !== false
+  );
+  const [referenceChatHistory, setReferenceChatHistory] = useState(
+    user?.personalizations?.referenceChatHistory !== false
+  );
+  const [memories, setMemories] = useState<UserMemoryItem[]>([]);
+  const [newMemoryText, setNewMemoryText] = useState('');
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [memorySaving, setMemorySaving] = useState(false);
 
   // Accordion panels matching mobile app's expandable/modal rows
   const [openSection, setOpenSection] = useState<
-    'password' | 'devices' | 'country' | 'language' | 'voice' | 'theme' | null
+    'password' | 'devices' | 'country' | 'language' | 'voice' | 'theme' | 'memories' | null
   >(null);
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllLangs, setShowAllLangs] = useState(false);
@@ -364,13 +382,20 @@ export function SettingsPanel({
     if (!isAuthenticated || hydratedRef.current) return;
     hydratedRef.current = true;
     try {
-      const [profile, deviceList] = await Promise.all([
+      const [profile, deviceList, memoryRes] = await Promise.all([
         getUserProfile(),
         getActiveSessions(),
+        getUserMemories().catch(() => null),
       ]);
       if (profile.name) setName(profile.name);
       if (profile.personalizations) {
         setSaveHistory(profile.personalizations.saveHistory !== false);
+        setMemoryEnabled(profile.personalizations.memoryEnabled !== false);
+        setReferenceChatHistory(profile.personalizations.referenceChatHistory !== false);
+      }
+      if (memoryRes) {
+        setMemories(memoryRes.memories);
+        setMemoryEnabled(memoryRes.memoryEnabled);
       }
       updateLocalUser({
         name: profile.name,
@@ -383,16 +408,42 @@ export function SettingsPanel({
     }
   }, [isAuthenticated, updateLocalUser]);
 
+  const refreshMemories = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setMemoryLoading(true);
+    try {
+      const res = await getUserMemories();
+      setMemories(res.memories);
+      setMemoryEnabled(res.memoryEnabled);
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setMemoryLoading(false);
+    }
+  }, [isAuthenticated]);
+
   useEffect(() => {
     void hydrate();
   }, [hydrate]);
 
   useEffect(() => {
     setSaveHistory(user?.personalizations?.saveHistory !== false);
-  }, [user?.personalizations?.saveHistory]);
+    setMemoryEnabled(user?.personalizations?.memoryEnabled !== false);
+    setReferenceChatHistory(user?.personalizations?.referenceChatHistory !== false);
+  }, [
+    user?.personalizations?.saveHistory,
+    user?.personalizations?.memoryEnabled,
+    user?.personalizations?.referenceChatHistory,
+  ]);
 
   const toggleSection = (key: typeof openSection) => {
-    setOpenSection((prev) => (prev === key ? null : key));
+    setOpenSection((prev) => {
+      const next = prev === key ? null : key;
+      if (next === 'memories' && isAuthenticated) {
+        void refreshMemories();
+      }
+      return next;
+    });
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
@@ -489,6 +540,94 @@ export function SettingsPanel({
     } catch {
       // Ignore
     }
+  };
+
+  const handleToggleMemoryEnabled = async () => {
+    const nextVal = !memoryEnabled;
+    setMemoryEnabled(nextVal);
+    if (!isAuthenticated) return;
+    const nextP = { ...(user?.personalizations || {}), memoryEnabled: nextVal };
+    updateLocalUser({ personalizations: nextP });
+    try {
+      await updatePersonalizations(nextP);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleToggleReferenceChatHistory = async () => {
+    const nextVal = !referenceChatHistory;
+    setReferenceChatHistory(nextVal);
+    if (!isAuthenticated) return;
+    const nextP = { ...(user?.personalizations || {}), referenceChatHistory: nextVal };
+    updateLocalUser({ personalizations: nextP });
+    try {
+      await updatePersonalizations(nextP);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleAddMemory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newMemoryText.trim();
+    if (!cleaned || !isAuthenticated || memorySaving) return;
+    setMemorySaving(true);
+    try {
+      const updated = await addUserMemory(cleaned);
+      setMemories(updated);
+      setNewMemoryText('');
+    } catch (err) {
+      showPopup({
+        type: 'error',
+        title: 'Could Not Save Memory',
+        message: err instanceof Error ? err.message : 'Failed to save memory.',
+      });
+    } finally {
+      setMemorySaving(false);
+    }
+  };
+
+  const handleDeleteMemory = async (memoryId: string) => {
+    if (!isAuthenticated) return;
+    try {
+      const updated = await deleteUserMemory(memoryId);
+      setMemories(updated);
+    } catch (err) {
+      showPopup({
+        type: 'error',
+        title: 'Delete Failed',
+        message: err instanceof Error ? err.message : 'Failed to delete memory.',
+      });
+    }
+  };
+
+  const handleClearMemories = () => {
+    if (!isAuthenticated || memories.length === 0) return;
+    showPopup({
+      type: 'confirm',
+      title: 'Clear All Memories?',
+      message: 'This will permanently delete all facts AISA™ remembered across your chats.',
+      buttons: [
+        { text: t('cancel') || 'Cancel', style: 'cancel' },
+        {
+          text: 'Clear All',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const updated = await clearUserMemories();
+              setMemories(updated);
+            } catch (err) {
+              showPopup({
+                type: 'error',
+                title: 'Clear Failed',
+                message: err instanceof Error ? err.message : 'Failed to clear memories.',
+              });
+            }
+          },
+        },
+      ],
+    });
   };
 
   const handleChangePassword = async (e: React.FormEvent) => {
@@ -621,21 +760,14 @@ export function SettingsPanel({
         >
           <div className="flex flex-wrap items-center gap-4">
             <div className="relative">
-              {user?.avatar ? (
-                <img
-                  src={user.avatar}
-                  alt={user.name}
-                  className="h-16 w-16 rounded-full border-2 object-cover shadow-xs"
-                  style={{ borderColor: 'var(--primary)' }}
-                />
-              ) : (
-                <div
-                  className="flex h-16 w-16 items-center justify-center rounded-full text-lg font-extrabold text-white shadow-xs"
-                  style={{ background: 'var(--primary)' }}
-                >
-                  {(user?.name || 'U').slice(0, 2).toUpperCase()}
-                </div>
-              )}
+              <UserAvatar
+                src={user?.avatar}
+                name={user?.name}
+                fallbackText={(user?.name || 'U').slice(0, 2).toUpperCase()}
+                sizeClassName="h-16 w-16"
+                textClassName="text-lg"
+                className="shadow-xs"
+              />
               <button
                 type="button"
                 onClick={() => void handleAvatarButtonClick()}
@@ -1193,6 +1325,184 @@ export function SettingsPanel({
           />
         </div>
 
+        <div className="py-3" style={{ borderColor: 'var(--border-light)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-dark)' }}>
+                Long-Term Memory (Cross-Chat)
+              </div>
+              <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Remember key facts you share across different chats
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={memoryEnabled}
+              onChange={() => void handleToggleMemoryEnabled()}
+              ariaLabel="Long-Term Memory (Cross-Chat)"
+            />
+          </div>
+
+          <div
+            className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2.5"
+            style={{ borderColor: 'var(--border-light)' }}
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-dark)' }}>
+                Reference Past Chats
+              </div>
+              <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Recall earlier details across your unlocked past chats
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={memoryEnabled && referenceChatHistory}
+              onChange={() => void handleToggleReferenceChatHistory()}
+              ariaLabel="Reference Past Chats"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => toggleSection('memories')}
+            className="mt-2.5 flex w-full items-center justify-between gap-2 rounded-2xl border px-3 py-2 text-left text-xs font-semibold transition hover:bg-black/5"
+            style={{
+              borderColor: 'var(--border-light)',
+              background: 'var(--surface-bg)',
+              color: 'var(--text-dark)',
+            }}
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Brain className="h-4 w-4 shrink-0" style={{ color: 'var(--primary-text)' }} />
+              <span className="truncate">Manage Saved Memories</span>
+              {isAuthenticated && (
+                <span
+                  className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                  style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
+                >
+                  {memories.length}
+                </span>
+              )}
+            </span>
+            {openSection === 'memories' ? (
+              <ChevronDown className="h-4 w-4 shrink-0" style={{ color: 'var(--text-subtle)' }} />
+            ) : (
+              <ChevronRight className="h-4 w-4 shrink-0" style={{ color: 'var(--text-subtle)' }} />
+            )}
+          </button>
+
+          {openSection === 'memories' && (
+            <div
+              className="mt-2.5 space-y-2.5 rounded-2xl border p-3"
+              style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
+            >
+              {!isAuthenticated ? (
+                <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Sign in to view and manage your saved cross-chat memories.
+                </p>
+              ) : (
+                <>
+                  <form onSubmit={handleAddMemory} className="flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="text"
+                      value={newMemoryText}
+                      onChange={(e) => setNewMemoryText(e.target.value)}
+                      maxLength={300}
+                      placeholder="Add a fact to remember (e.g., My project is Apollo)"
+                      className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs outline-none"
+                      style={{
+                        background: 'var(--input-bg)',
+                        borderColor: 'var(--border-light)',
+                        color: 'var(--text-dark)',
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      disabled={!newMemoryText.trim() || memorySaving}
+                      className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-50"
+                      style={{ background: 'var(--primary)' }}
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>{memorySaving ? 'Saving...' : 'Add'}</span>
+                    </button>
+                  </form>
+
+                  {memoryLoading ? (
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      Loading saved memories...
+                    </p>
+                  ) : memories.length === 0 ? (
+                    <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                      No memories saved yet. Tell AISA™ something like &ldquo;Remember my project code is APOLLO-99&rdquo; in any chat, or add one above.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
+                        {memories.map((mem) => (
+                          <div
+                            key={mem.id}
+                            className="flex items-start justify-between gap-2 rounded-xl border p-2.5"
+                            style={{
+                              borderColor: 'var(--border-light)',
+                              background: 'var(--input-bg)',
+                            }}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p
+                                className="break-words text-xs leading-relaxed"
+                                style={{ color: 'var(--text-dark)' }}
+                              >
+                                {mem.content}
+                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold uppercase"
+                                  style={{
+                                    background: 'var(--pill-bg)',
+                                    color: 'var(--primary-text)',
+                                  }}
+                                >
+                                  {mem.source === 'manual' ? 'Manual' : 'Auto'}
+                                </span>
+                                {mem.category && mem.category !== 'general' && (
+                                  <span
+                                    className="text-[10px] capitalize"
+                                    style={{ color: 'var(--text-subtle)' }}
+                                  >
+                                    {mem.category}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteMemory(mem.id)}
+                              aria-label="Delete memory"
+                              className="shrink-0 rounded-lg p-1.5 text-rose-500 transition hover:bg-rose-500/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex justify-end pt-1">
+                        <button
+                          type="button"
+                          onClick={handleClearMemories}
+                          className="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold text-rose-500 transition hover:bg-rose-500/10"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          <span>Clear All Memories</span>
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </div>
+
         <AiProfileSettingsCard />
 
         <div className="border-t-0 py-3" style={{ borderColor: 'var(--border-light)' }}>
@@ -1477,16 +1787,14 @@ export function ProfilePanel({
         className="mx-auto flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-2 shadow-sm"
         style={{ borderColor: 'var(--primary)' }}
       >
-        {user?.avatar ? (
-          <img src={user.avatar} alt={displayName} className="h-full w-full object-cover" />
-        ) : (
-          <span
-            className="flex h-full w-full items-center justify-center text-2xl font-extrabold text-white"
-            style={{ background: 'var(--primary)' }}
-          >
-            {avatarLetter}
-          </span>
-        )}
+        <UserAvatar
+          src={user?.avatar}
+          name={displayName}
+          fallbackText={avatarLetter}
+          sizeClassName="h-full w-full"
+          textClassName="text-2xl"
+          bordered={false}
+        />
       </div>
 
       <div>
