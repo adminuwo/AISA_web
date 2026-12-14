@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
   Diamond,
+  Loader2,
   Lock,
   Menu,
   MessageSquare,
@@ -17,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { BackButton } from '@/components/BackButton';
+import { UserAvatar } from '@/components/UserAvatar';
 import { PlansPanel, ProfilePanel, SettingsPanel } from '@/components/WorkspacePanels';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
@@ -55,6 +57,7 @@ export function AppShell({
   const [activeModal, setActiveModal] = useState<'settings' | 'plan' | 'profile' | null>(null);
   const [subModalOpen, setSubModalOpen] = useState(false);
   const [fallbackSessions, setFallbackSessions] = useState<ChatSession[]>([]);
+  const [loadingFallbackSessions, setLoadingFallbackSessions] = useState(false);
   const hasCustomSidebar = Boolean(sidebarExtra);
 
   useEffect(() => {
@@ -77,6 +80,7 @@ export function AppShell({
       return;
     }
     let mounted = true;
+    setLoadingFallbackSessions(true);
     (async () => {
       try {
         const list = await getChatSessions();
@@ -85,6 +89,8 @@ export function AppShell({
         }
       } catch {
         // Ignore
+      } finally {
+        if (mounted) setLoadingFallbackSessions(false);
       }
     })();
     return () => {
@@ -272,6 +278,10 @@ export function AppShell({
                 <p className="px-1 py-2 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   {t('signInToViewChats') || 'Sign in to save and view your chats.'}
                 </p>
+              ) : loadingFallbackSessions ? (
+                <div className="flex items-center justify-center py-6">
+                  <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
+                </div>
               ) : fallbackSessions.length === 0 ? (
                 <p className="px-1 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>
                   {t('noSavedChats') || 'No saved chats yet.'}
@@ -383,24 +393,13 @@ export function AppShell({
               borderColor: 'var(--suggestion-border)',
             }}
           >
-            {user?.avatar ? (
-              <img
-                src={user.avatar}
-                alt={displayName}
-                className="h-7 w-7 rounded-full border-2 object-cover"
-                style={{ borderColor: 'var(--primary)' }}
-              />
-            ) : (
-              <span
-                className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-extrabold text-white"
-                style={{
-                  background: 'var(--primary)',
-                  borderColor: 'var(--primary)',
-                }}
-              >
-                {avatarLetter}
-              </span>
-            )}
+            <UserAvatar
+              src={user?.avatar}
+              name={displayName}
+              fallbackText={avatarLetter}
+              sizeClassName="h-7 w-7"
+              textClassName="text-xs"
+            />
           </span>
           <span
             className="truncate text-[11px] font-semibold"
@@ -545,24 +544,13 @@ export function AppShell({
                 title={`${t('profileWordLabel') || 'Profile'} (${displayName})`}
                 aria-label={`${t('profileWordLabel') || 'Profile'} (${displayName})`}
               >
-                {user?.avatar ? (
-                  <img
-                    src={user.avatar}
-                    alt={displayName}
-                    className="h-7 w-7 rounded-full border-2 object-cover"
-                    style={{ borderColor: 'var(--primary)' }}
-                  />
-                ) : (
-                  <span
-                    className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-xs font-extrabold text-white"
-                    style={{
-                      background: 'var(--primary)',
-                      borderColor: 'var(--primary)',
-                    }}
-                  >
-                    {avatarLetter}
-                  </span>
-                )}
+                <UserAvatar
+                  src={user?.avatar}
+                  name={displayName}
+                  fallbackText={avatarLetter}
+                  sizeClassName="h-7 w-7"
+                  textClassName="text-xs"
+                />
               </button>
             </div>
           </aside>
@@ -655,19 +643,15 @@ export function AppShell({
                     <Settings className="h-4 w-4" />
                   ) : activeModal === 'plan' ? (
                     <Diamond className="h-4 w-4" />
-                  ) : user?.avatar ? (
-                    <img
-                      src={user.avatar}
-                      alt={displayName}
-                      className="h-6 w-6 rounded-full object-cover"
-                    />
                   ) : (
-                    <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-extrabold text-white"
-                      style={{ background: 'var(--primary)' }}
-                    >
-                      {avatarLetter}
-                    </span>
+                    <UserAvatar
+                      src={user?.avatar}
+                      name={displayName}
+                      fallbackText={avatarLetter}
+                      sizeClassName="h-6 w-6"
+                      textClassName="text-[11px]"
+                      bordered={false}
+                    />
                   )}
                 </span>
                 <h2 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
