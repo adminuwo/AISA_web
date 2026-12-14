@@ -261,7 +261,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     })();
 
+    const onFocus = () => {
+      if (!wasAuthenticatedRef.current) return;
+      apiClient
+        .get<AuthUser | { user?: AuthUser }>('/auth/me')
+        .then(({ data }) => {
+          const me =
+            typeof data === 'object' && data !== null && 'user' in data && data.user
+              ? data.user
+              : (data as AuthUser);
+          if (me && (me.email || me.name || me.id || me._id)) {
+            const normalizedMe: AuthUser = {
+              ...me,
+              id: me.id || me._id,
+              name: me.name || me.email?.split('@')[0] || 'User',
+              email: me.email || '',
+            };
+            setUser(normalizedMe);
+            setStoredUser(normalizedMe);
+          }
+        })
+        .catch(() => {});
+    };
+    window.addEventListener('focus', onFocus);
+
     return () => {
+      window.removeEventListener('focus', onFocus);
       setUnauthorizedHandler(null);
     };
   }, [router]);
