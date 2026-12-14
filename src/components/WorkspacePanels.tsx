@@ -328,6 +328,9 @@ export function SettingsPanel({
   const [memoryEnabled, setMemoryEnabled] = useState(
     user?.personalizations?.memoryEnabled !== false
   );
+  const [referenceChatHistory, setReferenceChatHistory] = useState(
+    user?.personalizations?.referenceChatHistory !== false
+  );
   const [memories, setMemories] = useState<UserMemoryItem[]>([]);
   const [newMemoryText, setNewMemoryText] = useState('');
   const [memoryLoading, setMemoryLoading] = useState(false);
@@ -387,6 +390,7 @@ export function SettingsPanel({
       if (profile.personalizations) {
         setSaveHistory(profile.personalizations.saveHistory !== false);
         setMemoryEnabled(profile.personalizations.memoryEnabled !== false);
+        setReferenceChatHistory(profile.personalizations.referenceChatHistory !== false);
       }
       if (memoryRes) {
         setMemories(memoryRes.memories);
@@ -424,7 +428,12 @@ export function SettingsPanel({
   useEffect(() => {
     setSaveHistory(user?.personalizations?.saveHistory !== false);
     setMemoryEnabled(user?.personalizations?.memoryEnabled !== false);
-  }, [user?.personalizations?.saveHistory, user?.personalizations?.memoryEnabled]);
+    setReferenceChatHistory(user?.personalizations?.referenceChatHistory !== false);
+  }, [
+    user?.personalizations?.saveHistory,
+    user?.personalizations?.memoryEnabled,
+    user?.personalizations?.referenceChatHistory,
+  ]);
 
   const toggleSection = (key: typeof openSection) => {
     setOpenSection((prev) => {
@@ -537,6 +546,19 @@ export function SettingsPanel({
     setMemoryEnabled(nextVal);
     if (!isAuthenticated) return;
     const nextP = { ...(user?.personalizations || {}), memoryEnabled: nextVal };
+    updateLocalUser({ personalizations: nextP });
+    try {
+      await updatePersonalizations(nextP);
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleToggleReferenceChatHistory = async () => {
+    const nextVal = !referenceChatHistory;
+    setReferenceChatHistory(nextVal);
+    if (!isAuthenticated) return;
+    const nextP = { ...(user?.personalizations || {}), referenceChatHistory: nextVal };
     updateLocalUser({ personalizations: nextP });
     try {
       await updatePersonalizations(nextP);
@@ -1316,6 +1338,25 @@ export function SettingsPanel({
               checked={memoryEnabled}
               onChange={() => void handleToggleMemoryEnabled()}
               ariaLabel="Long-Term Memory (Cross-Chat)"
+            />
+          </div>
+
+          <div
+            className="mt-2.5 flex items-center justify-between gap-2 border-t pt-2.5"
+            style={{ borderColor: 'var(--border-light)' }}
+          >
+            <div className="min-w-0">
+              <div className="text-xs font-bold" style={{ color: 'var(--text-dark)' }}>
+                Reference Past Chats
+              </div>
+              <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                Recall earlier details across your unlocked past chats
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={memoryEnabled && referenceChatHistory}
+              onChange={() => void handleToggleReferenceChatHistory()}
+              ariaLabel="Reference Past Chats"
             />
           </div>
 

@@ -24,6 +24,7 @@ export interface UserProfileData {
   personalizations?: {
     saveHistory?: boolean;
     memoryEnabled?: boolean;
+    referenceChatHistory?: boolean;
     tone?: string;
     language?: string;
     languageCode?: string;
