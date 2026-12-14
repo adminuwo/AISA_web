@@ -4,7 +4,7 @@ function stripTrailingSlash(url: string): string {
 
 export const DEFAULT_SITE_URL = 'https://aisa24.com';
 export const DEFAULT_API_BASE_URL =
-  'https://ai-mall-app.orangewave-9a62bb29.centralindia.azurecontainerapps.io/api';
+  'https://aisa24-backend.prouddune-b42384ed.centralindia.azurecontainerapps.io/api';
 export const DEFAULT_ASSET_BASE_URL = 'https://aimall24.com';
 export const DEFAULT_GOOGLE_CLIENT_ID =
   '743928421487-11ekdipsot3ai7elrfq6j90t2qiiu37f.apps.googleusercontent.com';

@@ -41,7 +41,7 @@ jobs:
           registryUsername: ${{ secrets.AISA24_REGISTRY_USERNAME }}
           registryPassword: ${{ secrets.AISA24_REGISTRY_PASSWORD }}
           containerAppName: aisa24
-          resourceGroup: aimallweb
+          resourceGroup: aisa-rg
           imageToBuild: uworegistry.azurecr.io/aisa24:${{ github.sha }}
           _buildArgumentsKey_: |
             _buildArgumentsValues_
