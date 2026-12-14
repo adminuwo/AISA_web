@@ -1,14 +1,26 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { AppShell } from '@/components/AppShell';
 import { BackButton } from '@/components/BackButton';
 import { SettingsPanel } from '@/components/WorkspacePanels';
 import { AiProfileSettingsCard } from '@/components/AiProfileSettingsCard';
+import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 
 export default function ProfilePage() {
+  const router = useRouter();
+  const { isAuthenticated, isBootstrapping } = useAuth();
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (!isBootstrapping && !isAuthenticated) {
+      router.replace('/login');
+    }
+  }, [isAuthenticated, isBootstrapping, router]);
+
+  if (isBootstrapping || !isAuthenticated) return null;
 
   return (
     <AppShell showSidebarByDefault={true}>

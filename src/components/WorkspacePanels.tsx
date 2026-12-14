@@ -42,6 +42,7 @@ import { ToggleSwitch } from '@/components/ToggleSwitch';
 import { COUNTRY_REGIONS } from '@/constants/i18n';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { AiProfileSettingsCard } from '@/components/AiProfileSettingsCard';
 import { usePopup } from '@/context/PopupContext';
 import { AppThemeName, useTheme } from '@/context/ThemeContext';
 import {
@@ -1192,7 +1193,9 @@ export function SettingsPanel({
           />
         </div>
 
-        <div className="py-3" style={{ borderColor: 'var(--border-light)' }}>
+        <AiProfileSettingsCard />
+
+        <div className="border-t-0 py-3" style={{ borderColor: 'var(--border-light)' }}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
               <Palette className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />

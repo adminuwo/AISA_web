@@ -119,11 +119,7 @@ export function AppShell({
 
   const handleMarketplaceClick = () => {
     setMobileMenuOpen(false);
-    if (onMarketplace) {
-      onMarketplace();
-    } else {
-      router.push('/marketplace');
-    }
+    router.push('/marketplace');
   };
 
   const sidebarContent = (

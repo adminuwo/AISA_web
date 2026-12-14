@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Check, Sparkles } from 'lucide-react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Check, UserCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getAiProfile, updateAiProfile } from '@/services/userWorkspaceApi';
 
@@ -36,7 +38,8 @@ const USE_CASE_OPTIONS = [
   'Other',
 ];
 
-export function AiProfileSettingsCard() {
+export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpanded?: boolean }) {
+  const router = useRouter();
   const { user, isAuthenticated, updateLocalUser } = useAuth();
   const [roles, setRoles] = useState<string[]>([]);
   const [customRole, setCustomRole] = useState('');
@@ -44,6 +47,7 @@ export function AiProfileSettingsCard() {
   const [customInterests, setCustomInterests] = useState('');
   const [aboutUser, setAboutUser] = useState('');
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -92,12 +96,39 @@ export function AiProfileSettingsCard() {
       }
       setUpdatedAt(res.userProfile?.profileUpdatedAt || new Date().toISOString());
       setSavedMsg('AI profile saved.');
+      if (defaultExpanded) {
+        router.back();
+      } else {
+        setExpanded(false);
+      }
     } catch {
       setSavedMsg('Failed to save AI profile.');
     } finally {
       setSaving(false);
     }
   };
+
+  if (!defaultExpanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => window.location.assign('/ai-profile')}
+        className="flex w-full items-center justify-between py-3 text-left transition hover:opacity-80"
+        style={{ borderColor: 'var(--border-light)' }}
+      >
+        <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
+          <UserCheck className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />
+          <span>AI Personal Context</span>
+        </span>
+        <span
+          className="rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm"
+          style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+        >
+          Edit
+        </span>
+      </button>
+    );
+  }
 
   return (
     <section className="aisa-card rounded-3xl p-5 sm:p-6">
@@ -107,21 +138,33 @@ export function AiProfileSettingsCard() {
             className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
             style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)' }}
           >
-            <Sparkles className="h-4 w-4" />
+            <UserCheck className="h-4 w-4" />
           </div>
           <div>
             <h2 className="text-base font-bold sm:text-lg" style={{ color: 'var(--text-dark)' }}>
               AI Personal Context
             </h2>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              {updatedAt
-                ? `Last updated: ${new Date(updatedAt).toLocaleString()}`
-                : 'Personalize how AISA™ understands your role and goals.'}
-            </p>
           </div>
         </div>
+        {!defaultExpanded && (
+          <button
+            type="button"
+            onClick={() => router.push('/ai-profile')}
+            className="rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 sm:text-sm"
+            style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+          >
+            Edit
+          </button>
+        )}
       </div>
 
+      {savedMsg && !expanded && (
+        <p className="mt-3 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+          {savedMsg}
+        </p>
+      )}
+
+      {expanded && (
       <div className="mt-5 space-y-5">
         <div>
           <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
@@ -130,7 +173,29 @@ export function AiProfileSettingsCard() {
           <div className="flex flex-wrap gap-2">
             {ROLE_OPTIONS.map((opt) => {
               const active = roles.includes(opt);
-              return (
+              if (!defaultExpanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => window.location.assign('/ai-profile')}
+        className="flex w-full items-center justify-between py-3 text-left transition hover:opacity-80"
+        style={{ borderColor: 'var(--border-light)' }}
+      >
+        <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
+          <UserCheck className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />
+          <span>AI Personal Context</span>
+        </span>
+        <span
+          className="rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm"
+          style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+        >
+          Edit
+        </span>
+      </button>
+    );
+  }
+
+  return (
                 <button
                   key={opt}
                   type="button"
@@ -173,7 +238,29 @@ export function AiProfileSettingsCard() {
           <div className="flex flex-wrap gap-2">
             {USE_CASE_OPTIONS.map((opt) => {
               const active = interests.includes(opt);
-              return (
+              if (!defaultExpanded) {
+    return (
+      <button
+        type="button"
+        onClick={() => window.location.assign('/ai-profile')}
+        className="flex w-full items-center justify-between py-3 text-left transition hover:opacity-80"
+        style={{ borderColor: 'var(--border-light)' }}
+      >
+        <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
+          <UserCheck className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />
+          <span>AI Personal Context</span>
+        </span>
+        <span
+          className="rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm"
+          style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+        >
+          Edit
+        </span>
+      </button>
+    );
+  }
+
+  return (
                 <button
                   key={opt}
                   type="button"
@@ -242,6 +329,7 @@ export function AiProfileSettingsCard() {
           </button>
         </div>
       </div>
+      )}
     </section>
   );
 }

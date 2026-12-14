@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ExternalLink,
   Eye,
+  Loader2,
   Play,
   Search,
   X,
@@ -389,11 +390,8 @@ export function MarketplaceClient({
 
       {/* Mobile-App-Matched Centered Agent Cards */}
       {loadingAgents && filteredAgents.length === 0 ? (
-        <div
-          className="aisa-card rounded-3xl p-10 text-center text-sm"
-          style={{ color: 'var(--text-muted)' }}
-        >
-          {t('loadingAgents') || 'Loading AI Agents Marketplace...'}
+        <div className="flex items-center justify-center py-16">
+          <Loader2 className="h-8 w-8 animate-spin" style={{ color: 'var(--primary)' }} />
         </div>
       ) : filteredAgents.length === 0 ? (
         <div

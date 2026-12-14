@@ -306,6 +306,25 @@ export function ChatWorkspace({
 
   useEffect(() => {
     void refreshSessions();
+    if (isAuthenticated && typeof window !== 'undefined') {
+      const pendingGuestSid = sessionStorage.getItem('aisa_pending_guest_session');
+      if (pendingGuestSid) {
+        sessionStorage.removeItem('aisa_pending_guest_session');
+        setActiveSessionId(pendingGuestSid);
+        getChatSessionMessages(pendingGuestSid)
+          .then((data) => {
+            setMessages(
+              data.messages.map((m, idx) => ({
+                id: m._id || m.id || `m_${idx}_${Date.now()}`,
+                backendId: m._id || m.id,
+                role: m.role === 'user' ? 'user' : 'assistant',
+                text: m.content || m.text || m.message || '',
+              }))
+            );
+          })
+          .catch(() => {});
+      }
+    }
   }, [refreshSessions]);
 
   const stopSpeaking = useCallback(() => {
@@ -387,7 +406,7 @@ export function ChatWorkspace({
 
   const handleSend = useCallback(
     async (overrideText?: string) => {
-      if (!requireLoginPrompt('chat with AISA™')) return;
+      // Guests are allowed up to 4 free chats (enforced by backend)
       const promptText = (overrideText ?? inputText).trim();
       if ((!promptText && !attachment) || sending) return;
 
@@ -505,6 +524,17 @@ export function ChatWorkspace({
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : 'Unable to reach AISA right now.';
+        if (!isAuthenticated && /guest|4 free|log in/i.test(msg)) {
+          if (activeSessionId && typeof window !== 'undefined') {
+            sessionStorage.setItem('aisa_pending_guest_session', activeSessionId);
+          }
+          requireLoginPrompt('continue chatting with AISA™');
+          return;
+        }
+        if (/FREE_CHAT_LIMIT_REACHED|FREE_MEDIA_LIMIT_REACHED|upgrade your plan/i.test(msg)) {
+          router.push('/plans');
+          return;
+        }
         setMessages((prev) => [
           ...prev,
           {

@@ -89,8 +89,8 @@ export default function RootLayout({
   const appJsonLd = getSoftwareApplicationJsonLd();
 
   return (
-    <html lang="en" className={inter.variable} data-theme="Light">
-      <body className="min-h-screen antialiased">
+    <html lang="en" className={inter.variable} data-theme="Light" suppressHydrationWarning>
+      <body className="min-h-screen antialiased" suppressHydrationWarning>
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }}
