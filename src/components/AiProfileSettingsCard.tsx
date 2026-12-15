@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, UserCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { getAiProfile, updateAiProfile } from '@/services/userWorkspaceApi';
 
 const ROLE_OPTIONS = [
@@ -38,9 +39,38 @@ const USE_CASE_OPTIONS = [
   'Other',
 ];
 
+const LABEL_HI: Record<string, string> = {
+  Student: 'छात्र / छात्रा',
+  'Working Professional': 'कार्यरत पेशेवर',
+  'Software Developer / IT Professional': 'सॉफ्टवेयर डेवलपर / आईटी पेशेवर',
+  'Business Owner / Entrepreneur': 'व्यवसाय मालिक / उद्यमी',
+  'Freelancer / Consultant': 'फ्रीलांसर / सलाहकार',
+  'Teacher / Educator': 'शिक्षक / प्रशिक्षक',
+  'Researcher / Academic': 'शोधकर्ता / शिक्षाविद',
+  'Job Seeker': 'नौकरी की तलाश में',
+  'Content Creator': 'कंटेंट क्रिएटर',
+  'Designer / Creative Professional': 'डिज़ाइनर / क्रिएटिव पेशेवर',
+  'Government Employee': 'सरकारी कर्मचारी',
+  Homemaker: 'गृहिणी',
+  'Learning & Education': 'सीखना और शिक्षा',
+  'Coding & Software Development': 'कोडिंग और सॉफ्टवेयर डेवलपमेंट',
+  'Work & Productivity': 'काम और उत्पादकता',
+  'Business & Entrepreneurship': 'व्यवसाय और उद्यमिता',
+  'Research & Analysis': 'शोध और विश्लेषण',
+  'Writing & Content Creation': 'लेखन और कंटेंट निर्माण',
+  'Career & Job Preparation': 'करियर और नौकरी की तैयारी',
+  'Marketing & Social Media': 'मार्केटिंग और सोशल मीडिया',
+  'Data Analysis': 'डेटा विश्लेषण',
+  'Creative Ideas & Brainstorming': 'रचनात्मक विचार और मंथन',
+  'Personal Assistance & Daily Tasks': 'व्यक्तिगत सहायता और दैनिक कार्य',
+  Other: 'अन्य',
+};
+
 export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpanded?: boolean }) {
   const router = useRouter();
   const { user, isAuthenticated, updateLocalUser } = useAuth();
+  const { language } = useLanguage();
+  const isHindi = language?.name === 'Hindi';
   const [roles, setRoles] = useState<string[]>([]);
   const [customRole, setCustomRole] = useState('');
   const [interests, setInterests] = useState<string[]>([]);
@@ -118,57 +148,28 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
       >
         <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
           <UserCheck className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />
-          <span>AI Personal Context</span>
+          <span>{isHindi ? 'एआई व्यक्तिगत संदर्भ' : 'AI Personal Context'}</span>
         </span>
         <span
           className="rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm"
           style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
         >
-          Edit
+          {isHindi ? 'संपादित करें' : 'Edit'}
         </span>
       </button>
     );
   }
 
   return (
-    <section className="aisa-card rounded-3xl p-5 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <div
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-white"
-            style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)' }}
-          >
-            <UserCheck className="h-4 w-4" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold sm:text-lg" style={{ color: 'var(--text-dark)' }}>
-              AI Personal Context
-            </h2>
-          </div>
-        </div>
-        {!defaultExpanded && (
-          <button
-            type="button"
-            onClick={() => router.push('/ai-profile')}
-            className="rounded-xl px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:opacity-95 sm:text-sm"
-            style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
-          >
-            Edit
-          </button>
-        )}
-      </div>
+    <section className="space-y-5">
+      <h1 className="text-center text-xl font-extrabold sm:text-2xl" style={{ color: 'var(--text-dark)' }}>
+        {isHindi ? 'एआई व्यक्तिगत संदर्भ' : 'AI Personal Context'}
+      </h1>
 
-      {savedMsg && !expanded && (
-        <p className="mt-3 text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
-          {savedMsg}
-        </p>
-      )}
-
-      {expanded && (
-      <div className="mt-5 space-y-5">
+      <div className="space-y-5">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-            Roles
+          <p className="mb-2.5 text-base font-extrabold uppercase tracking-wide" style={{ color: 'var(--primary)' }}>
+            {isHindi ? 'भूमिकाएँ' : 'Roles'}
           </p>
           <div className="flex flex-wrap gap-2">
             {ROLE_OPTIONS.map((opt) => {
@@ -178,7 +179,7 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
                   key={opt}
                   type="button"
                   onClick={() => toggle(roles, setRoles, opt)}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                     active ? 'border-indigo-500 text-white' : ''
                   }`}
                   style={
@@ -188,7 +189,7 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
                   }
                 >
                   {active && <Check className="h-3 w-3" />}
-                  {opt}
+                  {isHindi ? LABEL_HI[opt] || opt : opt}
                 </button>
               );
             })}
@@ -210,8 +211,8 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-            Mainly Use AISA For / Interests
+          <p className="mb-2.5 text-base font-extrabold uppercase tracking-wide" style={{ color: 'var(--primary)' }}>
+            {isHindi ? 'मुख्य उपयोग / रुचियाँ' : 'Mainly Use AISA For / Interests'}
           </p>
           <div className="flex flex-wrap gap-2">
             {USE_CASE_OPTIONS.map((opt) => {
@@ -221,7 +222,7 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
                   key={opt}
                   type="button"
                   onClick={() => toggle(interests, setInterests, opt)}
-                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1 rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
                     active ? 'border-indigo-500 text-white' : ''
                   }`}
                   style={
@@ -231,7 +232,7 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
                   }
                 >
                   {active && <Check className="h-3 w-3" />}
-                  {opt}
+                  {isHindi ? LABEL_HI[opt] || opt : opt}
                 </button>
               );
             })}
@@ -253,14 +254,18 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
         </div>
 
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
-            About Me
+          <p className="mb-2.5 text-base font-extrabold uppercase tracking-wide" style={{ color: 'var(--primary)' }}>
+            {isHindi ? 'मेरे बारे में' : 'About Me'}
           </p>
           <textarea
             rows={3}
             value={aboutUser}
             onChange={(e) => setAboutUser(e.target.value)}
-            placeholder="Tell AISA about yourself, your work, interests, or current projects..."
+            placeholder={
+              isHindi
+                ? 'AISA को अपने, अपने काम, रुचियों या वर्तमान प्रोजेक्ट्स के बारे में बताएं...'
+                : 'Tell AISA about yourself, your work, interests, or current projects...'
+            }
             className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500"
             style={{
               background: 'var(--input-bg, transparent)',
@@ -281,11 +286,10 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
             className="rounded-xl px-5 py-2.5 text-sm font-bold text-white shadow-md transition hover:opacity-95 disabled:opacity-60"
             style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
           >
-            {saving ? 'Saving...' : 'Save AI Profile'}
+            {saving ? (isHindi ? 'सहेजा जा रहा है...' : 'Saving...') : isHindi ? 'एआई प्रोफ़ाइल सहेजें' : 'Save AI Profile'}
           </button>
         </div>
       </div>
-      )}
     </section>
   );
 }

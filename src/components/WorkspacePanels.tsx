@@ -1481,10 +1481,12 @@ export function SettingsPanel({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <div className="text-xs font-bold" style={{ color: 'var(--text-dark)' }}>
-                Long-Term Memory (Cross-Chat)
+                {language?.name === 'Hindi' ? 'दीर्घकालिक मेमोरी (क्रॉस-चैट)' : 'Long-Term Memory (Cross-Chat)'}
               </div>
               <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Remember key facts you share across different chats
+                {language?.name === 'Hindi'
+                  ? 'विभिन्न चैट में साझा किए गए मुख्य तथ्य याद रखें'
+                  : 'Remember key facts you share across different chats'}
               </p>
             </div>
             <ToggleSwitch
@@ -1500,10 +1502,12 @@ export function SettingsPanel({
           >
             <div className="min-w-0">
               <div className="text-xs font-bold" style={{ color: 'var(--text-dark)' }}>
-                Reference Past Chats
+                {language?.name === 'Hindi' ? 'पिछली चैट का संदर्भ लें' : 'Reference Past Chats'}
               </div>
               <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                Recall earlier details across your unlocked past chats
+                {language?.name === 'Hindi'
+                  ? 'अपनी अनलॉक की गई पिछली चैट के विवरण याद रखें'
+                  : 'Recall earlier details across your unlocked past chats'}
               </p>
             </div>
             <ToggleSwitch
@@ -1525,7 +1529,9 @@ export function SettingsPanel({
           >
             <span className="flex min-w-0 items-center gap-2">
               <Brain className="h-4 w-4 shrink-0" style={{ color: 'var(--primary-text)' }} />
-              <span className="truncate">Manage Saved Memories</span>
+              <span className="truncate">
+                {language?.name === 'Hindi' ? 'सहेजी गई मेमोरी प्रबंधित करें' : 'Manage Saved Memories'}
+              </span>
               {isAuthenticated && (
                 <span
                   className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"

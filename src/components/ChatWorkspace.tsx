@@ -45,7 +45,7 @@ import { MarkdownMessage } from '@/components/MarkdownMessage';
 import { MarketplaceClient } from '@/components/MarketplaceClient';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { parseClarifyingMessage, buildClarifyingSystemInstruction } from '@/utils/clarifyingQuestions';
+import { parseClarifyingMessage, buildClarifyingSystemInstruction, parseFollowUpSuggestions } from '@/utils/clarifyingQuestions';
 import { getNeuralVoiceById } from '@/utils/voiceSettings';
 import { pickFileWithSafeStartDir } from '@/utils/webFilePicker';
 import { LanguageCode } from '@/constants/i18n';
@@ -2322,7 +2322,35 @@ export function ChatWorkspace({
                 return (
                   <div key={msg.id} className="w-full space-y-1.5">
                     <div style={{ color: 'var(--text-dark)' }}>
-                      <MarkdownMessage content={parsedAssistant.cleanText} />
+                      {(() => {
+                        const { cleanText, suggestions } = parseFollowUpSuggestions(
+                          parsedAssistant.cleanText
+                        );
+                        return (
+                          <>
+                            <MarkdownMessage content={cleanText} />
+                            {suggestions.length > 0 && msg.id === messages[messages.length - 1]?.id && !sending && (
+                              <div className="mt-3 flex flex-wrap gap-2">
+                                {suggestions.map((sug) => (
+                                  <button
+                                    key={sug}
+                                    type="button"
+                                    onClick={() => void handleSend(sug)}
+                                    className="rounded-xl border px-3 py-1.5 text-left text-xs font-medium transition hover:border-indigo-400 hover:bg-indigo-50/50"
+                                    style={{
+                                      borderColor: 'var(--card-border)',
+                                      color: 'var(--primary-text)',
+                                      background: 'var(--card-bg)',
+                                    }}
+                                  >
+                                    {sug}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        );
+                      })()}
                     </div>
                     {parsedAssistant.questions.length > 0 && (
                       <ClarifyingQuestionsCard
