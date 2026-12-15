@@ -45,6 +45,7 @@ import { MarkdownMessage } from '@/components/MarkdownMessage';
 import { MarketplaceClient } from '@/components/MarketplaceClient';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
+import { usePopup } from '@/context/PopupContext';
 import { parseClarifyingMessage, buildClarifyingSystemInstruction, parseFollowUpSuggestions } from '@/utils/clarifyingQuestions';
 import { getNeuralVoiceById } from '@/utils/voiceSettings';
 import { pickFileWithSafeStartDir } from '@/utils/webFilePicker';
@@ -205,6 +206,7 @@ export function ChatWorkspace({
   const searchParams = useSearchParams();
   const { user, isAuthenticated, isBootstrapping, updateLocalUser } = useAuth();
   const { language, languageCode, voicePref, t } = useLanguage();
+  const { showPopup } = usePopup();
 
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
@@ -559,7 +561,16 @@ export function ChatWorkspace({
           requireLoginPrompt('continue chatting with AISA™');
           return;
         }
-        if (/FREE_CHAT_LIMIT_REACHED|FREE_MEDIA_LIMIT_REACHED|upgrade your plan/i.test(msg)) {
+        if (
+          /FREE_CHAT_LIMIT_REACHED|DAILY_FUP_LIMIT_REACHED|FREE_MEDIA_LIMIT_REACHED|MONTHLY_UPLOAD_LIMIT_REACHED|VOICE_QUOTA_EXCEEDED|upgrade your plan|Upgrade to AISA/i.test(
+            msg
+          )
+        ) {
+          showPopup({
+            type: 'info',
+            title: 'Plan Limit Reached',
+            message: msg,
+          });
           router.push('/plans');
           return;
         }
@@ -586,6 +597,8 @@ export function ChatWorkspace({
       sending,
       stopSpeaking,
       requireLoginPrompt,
+      router,
+      showPopup,
     ]
   );
 

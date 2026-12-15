@@ -6,11 +6,11 @@ import { PlansPanel } from '@/components/WorkspacePanels';
 import { buildPageMetadata } from '@/lib/seo';
 
 export const metadata: Metadata = buildPageMetadata({
-  title: 'AISA™ Plans & Pricing — Free, Pro & Team Subscriptions',
+  title: 'AISA™ Plans & Pricing — Free, Plus (₹99) & Pro (₹299)',
   description:
-    'Compare AISA™ plans: Start free with multilingual AI chat & AI Mall access, or upgrade to AISA™ Pro or Team for priority performance, advanced agents, and enterprise workflows.',
+    'Compare AISA™ plans: Start free with 10 daily AI chats, upgrade to AISA™ Plus (₹99/mo) for Unlimited* chats, 15 mins neural voice & 25 Saved Memories, or go Pro (₹299/mo) for 90 mins voice, 100 uploads & all 145 AI-MALL agents.',
   path: '/plans',
-  keywords: ['AISA Plans', 'AISA Pricing', 'AISA Pro', 'AI Mall Subscription'],
+  keywords: ['AISA Plans', 'AISA Pricing', 'AISA Plus', 'AISA Pro', 'AI Mall Subscription'],
 });
 
 export default function PlansPage() {

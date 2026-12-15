@@ -61,6 +61,10 @@ export function LegalPoliciesView({
     { title: t('legalTerms4Title'), body: t('legalTerms4Body') },
     { title: t('legalTerms5Title'), body: t('legalTerms5Body') },
     { title: t('legalTerms6Title'), body: t('legalTerms6Body') },
+    {
+      title: '7. Subscriptions, Cancellations & Refunds',
+      body: 'AISA™ Plus and Pro are prepaid 30-day or 365-day passes with no automatic recurring debit, and Voice Top-Ups are one-time non-expiring credits processed securely via Razorpay. Because digital AI quota activates immediately upon payment, passes are non-refundable once consumed; however, duplicate charges or failed activations are fully refunded within 5–7 business days to your original payment method upon contacting AISA™ Support.',
+    },
   ];
 
   const cookieSections = [

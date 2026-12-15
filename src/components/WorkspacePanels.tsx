@@ -53,6 +53,17 @@ import { usePopup } from '@/context/PopupContext';
 import { AppThemeName, useTheme } from '@/context/ThemeContext';
 import { voiceApi } from '@/services/aiMallApi';
 import {
+  BillingCycle,
+  BillingPlansResponse,
+  PaymentHistoryItem,
+  PlanCatalogItem,
+  createRazorpayOrder,
+  getBillingHistory,
+  getBillingPlans,
+  loadRazorpayCheckoutScript,
+  verifyRazorpayPayment,
+} from '@/services/billingApi';
+import {
   ActiveDeviceSession,
   UserMemoryItem,
   addUserMemory,
@@ -83,115 +94,274 @@ export const AISA_PLANS = [
     id: 'free',
     name: 'AISA™ Free',
     price: '₹0 / month',
-    desc: 'Everything you need to chat with AISA™ and explore essential AI Mall agents.',
+    desc: 'Daily discovery & habit building with AISA™ multilingual AI.',
     icon: Sparkles,
     highlight: false,
     features: [
-      'Multilingual AI Chat in 19+ languages',
-      'Voice input & speech synthesis',
-      'Access to free AI Mall Marketplace agents',
-      'Synced across Web, Android, and iOS',
+      '10 AI chats every day (resets daily)',
+      '2 PDF / document / image uploads per month',
+      '2 mins Live Voice & neural audio per month (Ananya voice)',
+      '5 cross-chat Saved Memories',
+      'Access to free AI-MALL Marketplace agents',
     ],
     ctaLabel: 'Start Using Free',
     ctaHref: '/chat',
   },
   {
-    id: 'pro',
-    name: 'AISA™ Pro',
-    price: 'Pro Tier',
-    desc: 'Priority speed, higher usage limits, and full access to premium AI Mall tools.',
-    icon: Diamond,
+    id: 'plus',
+    name: 'AISA™ Plus',
+    price: '₹99 / month',
+    desc: 'Students, creators & everyday users who want unlimited* chats and neural voice.',
+    icon: Crown,
     highlight: true,
     features: [
-      'Everything in Free + Priority AI throughput',
-      'Full access to premium specialized AI agents',
-      'Extended document & image analysis',
-      'Priority customer support',
+      'Unlimited* AI text chats in 19+ languages',
+      '20 PDF / document / image uploads per month',
+      '15 mins Voice Pool / month (Live Voice + Speaker + Mic)',
+      'All 10 Hindi, Hinglish & Indian/Global neural voices',
+      '25 Saved Memories + 50-Chat Past History recall',
     ],
-    ctaLabel: 'Upgrade via Support',
-    ctaHref: '/help',
+    ctaLabel: 'Upgrade to Plus — ₹99/mo',
+    ctaHref: '/plans',
   },
   {
-    id: 'team',
-    name: 'AISA™ Team',
-    price: 'Enterprise / Team',
-    desc: 'Built for organizations deploying UWO Connect, AI Legal, and custom AI workflows.',
-    icon: Crown,
+    id: 'pro',
+    name: 'AISA™ Pro',
+    price: '₹299 / month',
+    desc: 'Power users, developers & founders needing heavy uploads, 90m voice & all agents.',
+    icon: Diamond,
     highlight: false,
     features: [
-      'Team workspace & shared AI capabilities',
-      'Dedicated onboarding & enterprise SLA',
-      'Multi-agent automation support',
-      'Custom billing & security controls',
+      'Unlimited* Priority AI chats in 19+ languages',
+      '100 PDF / document / image uploads per month (5× Plus)',
+      '90 mins Voice Pool / month (6× Plus)',
+      'All 10 Hindi, Hinglish & Indian/Global neural voices',
+      '50 Saved Memories + full access to all 145 AI-MALL agents',
     ],
-    ctaLabel: 'Contact Sales / Support',
-    ctaHref: '/help',
+    ctaLabel: 'Go Pro — ₹299/mo',
+    ctaHref: '/plans',
   },
 ];
 
+const FALLBACK_CATALOG: PlanCatalogItem[] = [
+  {
+    id: 'free',
+    name: 'AISA™ Free',
+    badge: '',
+    tagline: 'Daily discovery & habit building',
+    monthlyPriceInr: 0,
+    yearlyPriceInr: 0,
+    originalMonthlyPriceInr: 0,
+    limits: {
+      dailyChats: 10,
+      unlimitedLabel: false,
+      monthlyUploads: 2,
+      monthlyVoiceMinutes: 2,
+      maxMemories: 5,
+      pastChatsEnabled: false,
+      voiceCount: 1,
+      premiumAgents: false,
+    },
+    features: AISA_PLANS[0].features,
+  },
+  {
+    id: 'plus',
+    name: 'AISA™ Plus',
+    badge: 'Most Popular',
+    tagline: 'Students, creators & everyday users',
+    monthlyPriceInr: 99,
+    yearlyPriceInr: 999,
+    originalMonthlyPriceInr: 199,
+    limits: {
+      dailyChats: 100,
+      unlimitedLabel: true,
+      monthlyUploads: 20,
+      monthlyVoiceMinutes: 15,
+      maxMemories: 25,
+      pastChatsEnabled: true,
+      voiceCount: 10,
+      premiumAgents: false,
+    },
+    features: AISA_PLANS[1].features,
+  },
+  {
+    id: 'pro',
+    name: 'AISA™ Pro',
+    badge: 'Best Value',
+    tagline: 'Power users, developers & founders',
+    monthlyPriceInr: 299,
+    yearlyPriceInr: 2999,
+    originalMonthlyPriceInr: 499,
+    limits: {
+      dailyChats: 300,
+      unlimitedLabel: true,
+      monthlyUploads: 100,
+      monthlyVoiceMinutes: 90,
+      maxMemories: 50,
+      pastChatsEnabled: true,
+      voiceCount: 10,
+      premiumAgents: true,
+    },
+    features: AISA_PLANS[2].features,
+  },
+];
+
+function formatVoiceMins(seconds: number): string {
+  const safe = Math.max(0, Math.round(seconds));
+  if (safe < 60) return `${safe}s`;
+  const mins = Math.floor(safe / 60);
+  const rem = safe % 60;
+  return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
+}
+
 export function PlansPanel({ onClose }: { onClose?: () => void }) {
+  const router = useRouter();
   const { t } = useLanguage();
-  const { user } = useAuth();
-  const activePlanKey = (user?.plan || 'free').toLowerCase();
+  const { user, isAuthenticated, updateLocalUser } = useAuth();
+  const { showPopup } = usePopup();
 
-  const stripBullet = (s: string) => s.replace(/^[•·\-]\s*/, '');
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [billingData, setBillingData] = useState<BillingPlansResponse | null>(null);
+  const [history, setHistory] = useState<PaymentHistoryItem[]>([]);
+  const [payingItemId, setPayingItemId] = useState<string | null>(null);
 
-  const localizedPlans = [
-    {
-      id: 'free',
-      name: t('freePlanTitle') || 'Free Plan',
-      price: t('freePlanPrice') || 'Free',
-      desc:
-        t('freePlanDesc') ||
-        'Essential AISA™ workspace for daily questions, voice chat, and exploration.',
-      icon: Sparkles,
-      highlight: false,
-      isCurrent: activePlanKey.includes('free') || !user?.plan,
-      features: [
-        stripBullet(t('planFeatureChat')),
-        stripBullet(t('planFeatureVoice')),
-        stripBullet(t('planFeatureAgents')),
-      ],
-      ctaLabel: t('currentPlanBadge') || 'CURRENT PLAN',
-      ctaHref: '/chat',
-    },
-    {
-      id: 'pro',
-      name: t('proPlanTitle') || 'Pro Plan',
-      price: t('proPlanPrice') || '₹499 / month',
-      desc:
-        t('proPlanDesc') ||
-        'Faster priority AI responses, deeper context, and premium Marketplace agents.',
-      icon: Diamond,
-      highlight: true,
-      isCurrent: activePlanKey.includes('pro'),
-      features: [
-        stripBullet(t('planFeatureChat')),
-        stripBullet(t('planFeatureProAgents')),
-        stripBullet(t('planFeaturePriority')),
-      ],
-      ctaLabel: t('upgradeViaSupportBtn') || 'Request Upgrade via Support',
-      ctaHref: '/help',
-    },
-    {
-      id: 'team',
-      name: t('teamPlanTitle') || 'Business / Team',
-      price: t('teamPlanPrice') || 'Custom',
-      desc:
-        t('teamPlanDesc') ||
-        'Dedicated UWO™ ecosystem workflows, custom agents, and team support.',
-      icon: Crown,
-      highlight: false,
-      isCurrent: activePlanKey.includes('team') || activePlanKey.includes('business'),
-      features: [
-        stripBullet(t('planFeatureProAgents')),
-        stripBullet(t('planFeaturePriority')),
-        stripBullet(t('planFeatureTeam')),
-      ],
-      ctaLabel: t('upgradeViaSupportBtn') || 'Request Upgrade via Support',
-      ctaHref: '/help',
-    },
-  ];
+  const loadBilling = useCallback(async () => {
+    try {
+      const [data, payments] = await Promise.all([
+        getBillingPlans(),
+        isAuthenticated ? getBillingHistory().catch(() => []) : Promise.resolve([]),
+      ]);
+      setBillingData(data);
+      setHistory(payments);
+      if (data.current?.planId && data.current.planId !== (user?.plan || 'free').toLowerCase()) {
+        updateLocalUser({ plan: data.current.planId });
+      }
+    } catch {
+      // Fall back to static catalog seamlessly
+    }
+  }, [isAuthenticated, updateLocalUser, user?.plan]);
+
+  useEffect(() => {
+    void loadBilling();
+  }, [loadBilling, isAuthenticated]);
+
+  const plans = billingData?.plans?.length ? billingData.plans : FALLBACK_CATALOG;
+  const usage = billingData?.current || null;
+  const rawPlan = (usage?.planId || user?.plan || 'free').toLowerCase();
+  const activePlanId: 'free' | 'plus' | 'pro' =
+    rawPlan === 'plus' || rawPlan === 'starter'
+      ? 'plus'
+      : rawPlan === 'pro' || rawPlan === 'quantum' || rawPlan === 'team'
+        ? 'pro'
+        : 'free';
+
+  const handleCheckout = async (itemId: 'plus' | 'pro' | 'voice_topup_30') => {
+    if (!isAuthenticated) {
+      showPopup({
+        type: 'info',
+        title: 'Sign in to Upgrade',
+        message: 'Please sign in to your AISA™ account to upgrade or buy a Voice Top-Up.',
+      });
+      onClose?.();
+      router.push('/login');
+      return;
+    }
+
+    setPayingItemId(itemId);
+    try {
+      const order = await createRazorpayOrder(itemId, billingCycle);
+      const loaded = await loadRazorpayCheckoutScript();
+      if (!loaded || !window.Razorpay) {
+        throw new Error('Could not load Razorpay checkout. Please check your internet connection.');
+      }
+
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: order.name,
+        description: order.description,
+        order_id: order.orderId,
+        prefill: order.prefill,
+        theme: { color: '#5555FF' },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verified = await verifyRazorpayPayment({
+              razorpay_order_id: response.razorpay_order_id,
+              razorpay_payment_id: response.razorpay_payment_id,
+              razorpay_signature: response.razorpay_signature,
+            });
+            updateLocalUser({ plan: verified.plan });
+            await loadBilling();
+            showPopup({
+              type: 'success',
+              title: itemId === 'voice_topup_30' ? 'Voice Top-Up Added!' : 'Plan Upgraded!',
+              message:
+                itemId === 'voice_topup_30'
+                  ? '30 extra voice minutes have been credited to your account (never expires).'
+                  : `Welcome to ${verified.usageSummary.planName}! Your upgraded limits are active right now.`,
+            });
+          } catch (verifyErr) {
+            showPopup({
+              type: 'error',
+              title: 'Verification Pending',
+              message:
+                verifyErr instanceof Error
+                  ? verifyErr.message
+                  : 'Payment received — refreshing your account status shortly.',
+            });
+          } finally {
+            setPayingItemId(null);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPayingItemId(null);
+          },
+        },
+      });
+      rzp.open();
+    } catch (err) {
+      setPayingItemId(null);
+      showPopup({
+        type: 'error',
+        title: 'Checkout Unavailable',
+        message:
+          err instanceof Error
+            ? err.message
+            : 'Unable to start Razorpay checkout right now. Please try again.',
+      });
+    }
+  };
+
+  const iconMap = {
+    free: Sparkles,
+    plus: Crown,
+    pro: Diamond,
+  } as const;
+
+  const voiceTotalBudget = usage
+    ? usage.monthlyVoiceSecondsLimit + usage.bonusVoiceSeconds
+    : 120;
+  const chatPct = usage
+    ? Math.min(100, Math.round((usage.dailyChatCount / Math.max(1, usage.dailyChatLimit)) * 100))
+    : 0;
+  const uploadPct = usage
+    ? Math.min(
+        100,
+        Math.round((usage.monthlyUploadCount / Math.max(1, usage.monthlyUploadLimit)) * 100)
+      )
+    : 0;
+  const voiceUsedPct = usage
+    ? Math.min(
+        100,
+        Math.round((usage.monthlyVoiceSecondsUsed / Math.max(1, voiceTotalBudget)) * 100)
+      )
+    : 0;
 
   return (
     <div className="space-y-5">
@@ -200,26 +370,170 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
           className="inline-block rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider"
           style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
         >
-          {t('planBtnLabel') || 'Plan'}
+          {t('planBtnLabel') || 'Plans & Pricing'}
         </span>
         <h2
           className="mt-2.5 text-xl font-extrabold tracking-tight sm:text-2xl"
           style={{ color: 'var(--text-dark)' }}
         >
-          {t('plansScreenTitle') || 'AISA™ Plans'}
+          Simple, Transparent AISA™ Plans
         </h2>
+        <p className="mx-auto mt-1 max-w-lg text-xs" style={{ color: 'var(--text-muted)' }}>
+          Start free every day, or unlock Unlimited* AI chats, all 10 Hindi/Hinglish neural voices &amp; higher document limits with instant UPI checkout.
+        </p>
+
+        {/* Monthly / Yearly Toggle */}
+        <div
+          className="mt-4 inline-flex items-center rounded-full p-1"
+          style={{
+            background: 'var(--pill-bg)',
+            border: '1px solid var(--border-light)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setBillingCycle('monthly')}
+            className="rounded-full px-4 py-1.5 text-xs font-bold transition"
+            style={
+              billingCycle === 'monthly'
+                ? { background: 'var(--primary)', color: '#FFFFFF' }
+                : { color: 'var(--text-dark)' }
+            }
+          >
+            Monthly
+          </button>
+          <button
+            type="button"
+            onClick={() => setBillingCycle('yearly')}
+            className="flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition"
+            style={
+              billingCycle === 'yearly'
+                ? { background: 'var(--primary)', color: '#FFFFFF' }
+                : { color: 'var(--text-dark)' }
+            }
+          >
+            <span>Yearly</span>
+            <span
+              className="rounded-full px-1.5 py-0.5 text-[10px] font-extrabold"
+              style={
+                billingCycle === 'yearly'
+                  ? { background: 'rgba(255,255,255,0.22)', color: '#FFFFFF' }
+                  : { background: 'var(--primary)', color: '#FFFFFF' }
+              }
+            >
+              Save 16%
+            </span>
+          </button>
+        </div>
       </div>
 
+      {/* Live Usage Meters for Signed-In Users */}
+      {isAuthenticated && usage ? (
+        <div
+          className="aisa-card rounded-3xl p-4 sm:p-5"
+          style={{ borderColor: 'var(--border-light)' }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs font-extrabold uppercase tracking-wider" style={{ color: 'var(--primary-text)' }}>
+                Your Current Plan · {usage.planName}
+              </p>
+              {usage.expiresAt && activePlanId !== 'free' ? (
+                <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Active until{' '}
+                  {new Date(usage.expiresAt).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </p>
+              ) : (
+                <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  Daily chat allowance resets every midnight (IST)
+                </p>
+              )}
+            </div>
+            {usage.bonusVoiceSeconds > 0 ? (
+              <span
+                className="rounded-full px-3 py-1 text-[11px] font-bold"
+                style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
+              >
+                +{formatVoiceMins(usage.bonusVoiceSeconds)} Bonus Voice
+              </span>
+            ) : null}
+          </div>
+
+          <div className="mt-3.5 grid gap-3 sm:grid-cols-3">
+            <div>
+              <div className="flex justify-between text-[11px] font-semibold" style={{ color: 'var(--text-dark)' }}>
+                <span>Daily Chats</span>
+                <span>
+                  {activePlanId === 'free'
+                    ? `${usage.dailyChatCount} / ${usage.dailyChatLimit}`
+                    : `${usage.dailyChatCount} used (Unlimited*)`}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--pill-bg)' }}>
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${chatPct}%`, background: 'var(--primary)' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] font-semibold" style={{ color: 'var(--text-dark)' }}>
+                <span>Monthly Uploads</span>
+                <span>
+                  {usage.monthlyUploadCount} / {usage.monthlyUploadLimit}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--pill-bg)' }}>
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${uploadPct}%`, background: 'var(--primary)' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between text-[11px] font-semibold" style={{ color: 'var(--text-dark)' }}>
+                <span>Voice Pool Left</span>
+                <span>
+                  {formatVoiceMins(usage.voiceSecondsRemaining)} / {formatVoiceMins(voiceTotalBudget)}
+                </span>
+              </div>
+              <div className="mt-1.5 h-2 overflow-hidden rounded-full" style={{ background: 'var(--pill-bg)' }}>
+                <div
+                  className="h-full rounded-full transition-all"
+                  style={{ width: `${100 - voiceUsedPct}%`, background: '#10B981' }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {/* 3 Plan Cards: Free, Plus (₹99), Pro (₹299) */}
       <div className="grid gap-4 md:grid-cols-3">
-        {localizedPlans.map((plan) => {
-          const Icon = plan.icon;
+        {plans.map((plan) => {
+          const Icon = iconMap[plan.id] || Sparkles;
+          const isCurrent = activePlanId === plan.id;
+          const isHighlighted = plan.id === 'plus';
+          const priceAmount =
+            billingCycle === 'yearly' ? plan.yearlyPriceInr : plan.monthlyPriceInr;
+          const isBusy = payingItemId === plan.id;
+
           return (
             <article
               key={plan.id}
               className="aisa-card flex flex-col justify-between rounded-3xl p-5"
               style={
-                plan.highlight
-                  ? { borderColor: 'var(--primary)', borderWidth: '1.5px' }
+                isHighlighted || isCurrent
+                  ? {
+                      borderColor: 'var(--primary)',
+                      borderWidth: isHighlighted ? '2px' : '1.5px',
+                    }
                   : undefined
               }
             >
@@ -231,25 +545,62 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
                   >
                     <Icon className="h-5 w-5" />
                   </div>
-                  {(plan.isCurrent || plan.highlight) && (
-                    <span
-                      className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
-                      style={{ background: 'var(--primary)', color: '#FFFFFF' }}
-                    >
-                      {plan.isCurrent
-                        ? t('activePlanBadge') || 'ACTIVE'
-                        : t('proPlanTitle') || 'PRO'}
-                    </span>
-                  )}
+                  <div className="flex items-center gap-1.5">
+                    {plan.badge ? (
+                      <span
+                        className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
+                        style={{
+                          background: isHighlighted ? 'var(--primary)' : 'var(--pill-bg)',
+                          color: isHighlighted ? '#FFFFFF' : 'var(--primary-text)',
+                        }}
+                      >
+                        {plan.badge}
+                      </span>
+                    ) : null}
+                    {isCurrent ? (
+                      <span
+                        className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase"
+                        style={{ background: '#10B981', color: '#FFFFFF' }}
+                      >
+                        {t('activePlanBadge') || 'ACTIVE'}
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
+
                 <h3 className="mt-3.5 text-lg font-extrabold" style={{ color: 'var(--text-dark)' }}>
                   {plan.name}
                 </h3>
-                <div className="mt-0.5 text-sm font-bold" style={{ color: 'var(--primary-text)' }}>
-                  {plan.price}
+
+                <div className="mt-1 flex items-baseline gap-2">
+                  {plan.id !== 'free' && billingCycle === 'monthly' && plan.originalMonthlyPriceInr > 0 ? (
+                    <span
+                      className="text-xs font-semibold line-through"
+                      style={{ color: 'var(--text-muted)' }}
+                    >
+                      ₹{plan.originalMonthlyPriceInr}
+                    </span>
+                  ) : null}
+                  <span className="text-2xl font-black" style={{ color: 'var(--primary-text)' }}>
+                    ₹{priceAmount.toLocaleString('en-IN')}
+                  </span>
+                  <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+                    {plan.id === 'free'
+                      ? '/ forever'
+                      : billingCycle === 'yearly'
+                        ? '/ year'
+                        : '/ month'}
+                  </span>
                 </div>
+
+                {plan.id !== 'free' && billingCycle === 'yearly' ? (
+                  <p className="mt-0.5 text-[11px] font-semibold" style={{ color: '#10B981' }}>
+                    Just ₹{Math.round(plan.yearlyPriceInr / 12)}/mo · 2 months free
+                  </p>
+                ) : null}
+
                 <p className="mt-1.5 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                  {plan.desc}
+                  {plan.tagline}
                 </p>
 
                 <ul
@@ -272,29 +623,160 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
                 </ul>
               </div>
 
-              {plan.id === 'free' && onClose ? (
+              {plan.id === 'free' ? (
                 <button
                   type="button"
-                  onClick={onClose}
-                  className="mt-5 block w-full rounded-2xl py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:opacity-95"
-                  style={{ background: 'var(--primary)' }}
+                  onClick={() => {
+                    if (onClose) onClose();
+                    else router.push('/chat');
+                  }}
+                  className="mt-5 block w-full rounded-2xl py-2.5 text-center text-xs font-bold transition hover:opacity-95"
+                  style={
+                    isCurrent
+                      ? { background: 'var(--pill-bg)', color: 'var(--primary-text)' }
+                      : { background: 'var(--primary)', color: '#FFFFFF' }
+                  }
                 >
-                  {plan.isCurrent ? t('currentPlanBadge') || 'CURRENT PLAN' : plan.ctaLabel}
+                  {isCurrent ? t('currentPlanBadge') || 'CURRENT PLAN' : 'Continue with Free'}
                 </button>
               ) : (
-                <Link
-                  href={plan.ctaHref}
-                  onClick={onClose}
-                  className="mt-5 block w-full rounded-2xl py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:opacity-95"
+                <button
+                  type="button"
+                  disabled={Boolean(payingItemId)}
+                  onClick={() => void handleCheckout(plan.id as 'plus' | 'pro')}
+                  className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-center text-xs font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60"
                   style={{ background: 'var(--primary)' }}
                 >
-                  {plan.ctaLabel}
-                </Link>
+                  {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+                  <span>
+                    {isBusy
+                      ? 'Opening Razorpay...'
+                      : isCurrent
+                        ? `Extend ${plan.name} — ₹${priceAmount.toLocaleString('en-IN')}`
+                        : `Upgrade to ${plan.name.replace('AISA™ ', '')} — ₹${priceAmount.toLocaleString('en-IN')}`}
+                  </span>
+                </button>
               )}
             </article>
           );
         })}
       </div>
+
+      {/* Optional Voice Top-Up Add-On Card (₹49 for +30 mins, never expires) */}
+      <div
+        className="aisa-card flex flex-col items-start justify-between gap-4 rounded-3xl p-5 sm:flex-row sm:items-center"
+        style={{ borderColor: 'var(--border-light)' }}
+      >
+        <div className="flex items-start gap-3">
+          <div
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+            style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
+          >
+            <Volume2 className="h-5 w-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                {billingData?.voiceTopup?.name || 'Voice Top-Up (+30 Mins)'}
+              </h3>
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
+              >
+                Never Expires
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+              {billingData?.voiceTopup?.description ||
+                'Need extra Live Voice, Speaker TTS or Mic minutes? Add 30 extra minutes anytime for just ₹49.'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={Boolean(payingItemId)}
+          onClick={() => void handleCheckout('voice_topup_30')}
+          className="flex w-full shrink-0 items-center justify-center gap-2 rounded-2xl px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-60 sm:w-auto"
+          style={{ background: 'var(--primary)' }}
+        >
+          {payingItemId === 'voice_topup_30' ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : null}
+          <span>
+            {payingItemId === 'voice_topup_30' ? 'Opening Razorpay...' : 'Buy +30 Mins — ₹49'}
+          </span>
+        </button>
+      </div>
+
+      {/* Payment History & Receipts */}
+      {isAuthenticated && history.length > 0 ? (
+        <div
+          className="aisa-card rounded-3xl p-4 sm:p-5"
+          style={{ borderColor: 'var(--border-light)' }}
+        >
+          <h3 className="text-sm font-extrabold" style={{ color: 'var(--text-dark)' }}>
+            Payment History &amp; Receipts
+          </h3>
+          <div className="mt-3 divide-y" style={{ borderColor: 'var(--border-light)' }}>
+            {history.slice(0, 6).map((item) => {
+              const statusColor =
+                item.status === 'paid'
+                  ? '#10B981'
+                  : item.status === 'refunded'
+                    ? '#D97706'
+                    : item.status === 'failed'
+                      ? '#EF4444'
+                      : 'var(--text-muted)';
+              const statusLabel =
+                item.status === 'paid'
+                  ? 'Paid'
+                  : item.status === 'refunded'
+                    ? 'Refunded'
+                    : item.status === 'failed'
+                      ? 'Failed'
+                      : 'Pending';
+              return (
+                <div
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-bold" style={{ color: 'var(--text-dark)' }}>
+                      {item.itemName || `AISA™ ${item.planId.toUpperCase()}`}
+                    </p>
+                    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      {item.invoiceNumber ? `${item.invoiceNumber} · ` : ''}
+                      {new Date(item.paidAt || item.createdAt).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2.5">
+                    <span className="font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                      ₹{item.amountInr.toLocaleString('en-IN')}
+                    </span>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                      style={{
+                        background: 'var(--pill-bg)',
+                        color: statusColor,
+                      }}
+                    >
+                      {statusLabel}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      <p className="text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>
+        *Unlimited text chats include Fair Usage protection (Plus: 100/day, Pro: 300/day). UPI, Cards &amp; NetBanking secured by Razorpay.
+      </p>
     </div>
   );
 }
@@ -718,6 +1200,7 @@ export function SettingsPanel({
         voiceId: voice.id,
         rate: voicePref.rate || 1,
         pitch: voicePref.pitch || 1,
+        preview: true,
       });
       if (previewSeqRef.current !== seq) return;
       setLoadingPreviewVoiceId(null);
