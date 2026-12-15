@@ -497,6 +497,9 @@ export async function deleteChatMessage(
   return data;
 }
 
+const webTtsCache = new Map<string, string>();
+const MAX_WEB_TTS_CACHE = 30;
+
 export const voiceApi = {
   async transcribeAudioBase64(
     audioBase64: string,
@@ -514,8 +517,18 @@ export const voiceApi = {
   },
   async synthesizeSpeechDataUri(
     text: string,
-    languageCode = 'en-IN'
+    languageCode = 'en-IN',
+    options?: { voiceId?: string; rate?: number; pitch?: number; gender?: 'FEMALE' | 'MALE' }
   ): Promise<string> {
+    const trimmed = text.slice(0, 2500).trim();
+    const voiceId = (options?.voiceId || '').trim().toLowerCase();
+    const rate = options?.rate ?? 1.0;
+    const pitch = options?.pitch ?? 1.0;
+    const gender = options?.gender ?? 'FEMALE';
+    const cacheKey = `${trimmed}|${languageCode}|${voiceId}|${rate}|${pitch}|${gender}`;
+    const cached = webTtsCache.get(cacheKey);
+    if (cached) return cached;
+
     const base = API_BASE_URL.replace(/\/+$/, '');
     const token = getAuthToken();
     const res = await fetch(`${base}/voice/synthesize`, {
@@ -525,9 +538,12 @@ export const voiceApi = {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
-        text: text.slice(0, 2500),
+        text: trimmed,
         languageCode,
-        gender: 'FEMALE',
+        ...(voiceId ? { voiceId } : {}),
+        gender,
+        rate,
+        pitch,
       }),
     });
 
@@ -536,7 +552,7 @@ export const voiceApi = {
     }
 
     const blob = await res.blob();
-    return new Promise<string>((resolve, reject) => {
+    const dataUri = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onloadend = () => {
         if (typeof reader.result === 'string') {
@@ -548,6 +564,13 @@ export const voiceApi = {
       reader.onerror = () => reject(new Error('Failed to read synthesized speech.'));
       reader.readAsDataURL(blob);
     });
+
+    webTtsCache.set(cacheKey, dataUri);
+    if (webTtsCache.size > MAX_WEB_TTS_CACHE) {
+      const oldest = webTtsCache.keys().next().value;
+      if (oldest) webTtsCache.delete(oldest);
+    }
+    return dataUri;
   },
 };
 
