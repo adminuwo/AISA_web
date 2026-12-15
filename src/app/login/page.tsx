@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Mail } from 'lucid
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePopup } from '@/context/PopupContext';
+import { AppleLogo } from '@/components/AppleLogo';
 import { getStoredPendingShareId } from '@/services/webStorage';
 
 const REMEMBER_EMAIL_KEY = 'aisa_web_remembered_email';
@@ -14,8 +15,8 @@ const REMEMBER_EMAIL_KEY = 'aisa_web_remembered_email';
 export default function LoginPage() {
   const router = useRouter();
   const { login, signInWithGoogle, googleLoading } = useAuth();
-  const { t } = useLanguage();
   const { showPopup } = usePopup();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -280,6 +281,21 @@ export default function LoginPage() {
               ? t('checkingBtn') || 'Connecting Google...'
               : t('continueWithGoogle') || 'Continue with Google'}
           </span>
+        </button>
+
+        {/* Apple Sign-In */}
+        <button
+          type="button"
+          onClick={() => showPopup({ title: 'Apple Sign-In', message: 'Apple Sign-In will be available soon.' })}
+          className="mt-2.5 flex w-full items-center justify-center gap-2.5 rounded-2xl border py-2.5 text-sm font-bold shadow-xs transition hover:opacity-90"
+          style={{
+            background: 'var(--input-bg)',
+            borderColor: 'var(--card-border)',
+            color: 'var(--text-dark)',
+          }}
+        >
+          <AppleLogo size={18} />
+          <span>Continue with Apple</span>
         </button>
 
         {/* Signup Link */}

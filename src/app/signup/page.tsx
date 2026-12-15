@@ -20,6 +20,7 @@ import { TranslationStrings } from '@/constants/i18n';
 import { useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePopup } from '@/context/PopupContext';
+import { AppleLogo } from '@/components/AppleLogo';
 import { getStoredPendingShareId } from '@/services/webStorage';
 
 type GenderOption = 'Male' | 'Female' | 'Other';
@@ -522,6 +523,20 @@ export default function SignupPage() {
                   ? t('checkingBtn') || 'Connecting Google...'
                   : t('continueWithGoogle') || 'Continue with Google'}
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => showPopup({ title: 'Apple Sign-In', message: 'Apple Sign-In will be available soon.' })}
+              className="mt-2.5 flex w-full items-center justify-center gap-2.5 rounded-2xl border py-2.5 text-sm font-bold shadow-xs transition hover:opacity-90"
+              style={{
+                background: 'var(--input-bg)',
+                borderColor: 'var(--card-border)',
+                color: 'var(--text-dark)',
+              }}
+            >
+              <AppleLogo size={18} />
+              <span>Continue with Apple</span>
             </button>
           </>
         )}
