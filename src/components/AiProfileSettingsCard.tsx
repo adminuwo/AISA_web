@@ -173,29 +173,7 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
           <div className="flex flex-wrap gap-2">
             {ROLE_OPTIONS.map((opt) => {
               const active = roles.includes(opt);
-              if (!defaultExpanded) {
-    return (
-      <button
-        type="button"
-        onClick={() => window.location.assign('/ai-profile')}
-        className="flex w-full items-center justify-between py-3 text-left transition hover:opacity-80"
-        style={{ borderColor: 'var(--border-light)' }}
-      >
-        <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
-          <UserCheck className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />
-          <span>AI Personal Context</span>
-        </span>
-        <span
-          className="rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm"
-          style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
-        >
-          Edit
-        </span>
-      </button>
-    );
-  }
-
-  return (
+              return (
                 <button
                   key={opt}
                   type="button"
@@ -238,29 +216,7 @@ export function AiProfileSettingsCard({ defaultExpanded = false }: { defaultExpa
           <div className="flex flex-wrap gap-2">
             {USE_CASE_OPTIONS.map((opt) => {
               const active = interests.includes(opt);
-              if (!defaultExpanded) {
-    return (
-      <button
-        type="button"
-        onClick={() => window.location.assign('/ai-profile')}
-        className="flex w-full items-center justify-between py-3 text-left transition hover:opacity-80"
-        style={{ borderColor: 'var(--border-light)' }}
-      >
-        <span className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-dark)' }}>
-          <UserCheck className="h-4 w-4" style={{ color: 'var(--primary-text)' }} />
-          <span>AI Personal Context</span>
-        </span>
-        <span
-          className="rounded-xl px-4 py-1.5 text-xs font-bold text-white shadow-sm"
-          style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
-        >
-          Edit
-        </span>
-      </button>
-    );
-  }
-
-  return (
+              return (
                 <button
                   key={opt}
                   type="button"
