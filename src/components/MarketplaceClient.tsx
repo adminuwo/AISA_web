@@ -318,7 +318,7 @@ export function MarketplaceClient({
             {t('builtForEveryWorkflow') || 'BUILT FOR EVERY WORKFLOW'}
           </p>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-indigo-100">
-            {t('marketplaceHeroSubtitle') ||
+            {t('marketplaceHeroDesc') ||
               'Find specialized AI tools to streamline tasks, boost productivity, and simplify your daily work.'}
           </p>
         </header>

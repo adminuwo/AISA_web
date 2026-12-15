@@ -34,7 +34,6 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
-  Loader2,
   Unlock,
   Volume2,
   X,
