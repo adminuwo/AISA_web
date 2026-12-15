@@ -1,7 +1,6 @@
 import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { AppShell } from '@/components/AppShell';
-import { BackButton } from '@/components/BackButton';
 import { MarketplaceClient } from '@/components/MarketplaceClient';
 import { SITE_URL } from '@/constants/env';
 import { buildPageMetadata } from '@/lib/seo';
@@ -39,16 +38,12 @@ export default async function MarketplacePage() {
   };
 
   return (
-    <AppShell showSidebarByDefault={true}>
+    <AppShell showSidebarByDefault={false}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
       />
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        <div className="mb-4">
-          <BackButton fallbackHref="/chat" />
-        </div>
-
         <Suspense fallback={<div className="py-10 text-sm">Loading AI Mall...</div>}>
           <MarketplaceClient initialAgents={initialAgents} showHeader={true} />
         </Suspense>

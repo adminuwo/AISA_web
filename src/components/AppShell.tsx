@@ -48,7 +48,7 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isBootstrapping } = useAuth();
   const { themeName } = useTheme();
   const { t } = useLanguage();
 
@@ -125,6 +125,7 @@ export function AppShell({
 
   const handleMarketplaceClick = () => {
     setMobileMenuOpen(false);
+    setSidebarOpen(false);
     router.push('/marketplace');
   };
 
@@ -274,13 +275,23 @@ export function AppShell({
                 )}
               </div>
 
-              {!isAuthenticated ? (
+              {isBootstrapping || loadingFallbackSessions ? (
+                <div className="flex flex-col items-center justify-center gap-2 py-6">
+                  <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Loading...
+                  </span>
+                </div>
+              ) : !isAuthenticated ? (
                 <p className="px-1 py-2 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
                   {t('signInToViewChats') || 'Sign in to save and view your chats.'}
                 </p>
               ) : loadingFallbackSessions ? (
-                <div className="flex items-center justify-center py-6">
+                <div className="flex flex-col items-center justify-center gap-2 py-6">
                   <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
+                  <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Loading...
+                  </span>
                 </div>
               ) : fallbackSessions.length === 0 ? (
                 <p className="px-1 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>

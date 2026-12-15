@@ -33,6 +33,7 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Loader2,
   Unlock,
   Volume2,
   X,
@@ -204,10 +205,11 @@ export function ChatWorkspace({
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isAuthenticated, updateLocalUser } = useAuth();
+  const { user, isAuthenticated, isBootstrapping, updateLocalUser } = useAuth();
   const { language, languageCode, voicePref, t } = useLanguage();
 
   const [sessions, setSessions] = useState<ChatSession[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [lockedExpanded, setLockedExpanded] = useState(true);
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
@@ -287,6 +289,7 @@ export function ChatWorkspace({
       setSessions([]);
       return;
     }
+    setLoadingSessions(true);
     try {
       const list = await getChatSessions();
       const sorted = [...list].sort((a, b) => {
@@ -301,6 +304,8 @@ export function ChatWorkspace({
       setSessions(sorted);
     } catch {
       // Ignore transient history errors
+    } finally {
+      setLoadingSessions(false);
     }
   }, [isAuthenticated]);
 
@@ -1534,7 +1539,14 @@ export function ChatWorkspace({
         )}
       </div>
 
-      {!isAuthenticated ? (
+      {isBootstrapping || loadingSessions ? (
+        <div className="flex flex-col items-center justify-center gap-2 py-6">
+          <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
+          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            Loading...
+          </span>
+        </div>
+      ) : !isAuthenticated ? (
         <p className="px-1 py-2 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
           {t('signInToViewChats') || 'Sign in to save and view your chats.'}
         </p>
@@ -1550,6 +1562,13 @@ export function ChatWorkspace({
             )}
           </div>
         )
+      ) : loadingSessions ? (
+        <div className="flex flex-col items-center justify-center gap-2 py-6">
+          <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
+          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            Loading...
+          </span>
+        </div>
       ) : sessions.filter((s) => !s.isArchived).length === 0 ? (
         <p className="px-1 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>
           {t('noSavedChats') || 'No saved chats yet.'}

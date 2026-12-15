@@ -307,16 +307,19 @@ export function MarketplaceClient({
   return (
     <div className="space-y-6">
       {showHeader && (
-        <header className="space-y-2">
-          <h1
-            className="text-3xl font-extrabold tracking-tight sm:text-4xl"
-            style={{ color: 'var(--text-dark)' }}
-          >
-            {t('marketplaceTitle') || 'AI Agents Marketplace'}
+        <header
+          className="rounded-3xl p-6 text-white shadow-lg sm:p-8"
+          style={{ background: 'linear-gradient(135deg, #4F46E5 0%, #7C3AED 100%)' }}
+        >
+          <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+            {t('exploreAiAgents') || 'Explore AI Agents'}
           </h1>
-          <p className="max-w-2xl text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-            {t('marketplaceHeroDesc') ||
-              'Discover, subscribe, and launch specialized AI agents across Business OS, Legal, Education, Data Intelligence, Marketing, HR & Finance, and Creative workflows.'}
+          <p className="mt-1 text-[11px] font-bold uppercase tracking-widest text-indigo-100">
+            {t('builtForEveryWorkflow') || 'BUILT FOR EVERY WORKFLOW'}
+          </p>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-indigo-100">
+            {t('marketplaceHeroSubtitle') ||
+              'Find specialized AI tools to streamline tasks, boost productivity, and simplify your daily work.'}
           </p>
         </header>
       )}
@@ -347,23 +350,6 @@ export function MarketplaceClient({
             }}
           />
         </div>
-        {isAuthenticated && (
-          <div
-            className="flex shrink-0 items-center gap-2.5 rounded-2xl border px-3.5 py-2 text-xs font-bold"
-            style={{
-              background: 'var(--card-bg)',
-              borderColor: 'var(--card-border)',
-              color: 'var(--text-dark)',
-            }}
-          >
-            <span>{t('notifFilterAgents') || 'My Agents'}</span>
-            <ToggleSwitch
-              checked={onlyMyAgents}
-              onChange={(next) => setOnlyMyAgents(next)}
-              ariaLabel={t('notifFilterAgents') || 'Toggle My Subscribed Agents'}
-            />
-          </div>
-        )}
       </div>
 
       {/* Category Pills */}
@@ -390,8 +376,11 @@ export function MarketplaceClient({
 
       {/* Mobile-App-Matched Centered Agent Cards */}
       {loadingAgents && filteredAgents.length === 0 ? (
-        <div className="flex items-center justify-center py-16">
+        <div className="flex flex-col items-center justify-center gap-2.5 py-16">
           <Loader2 className="h-8 w-8 animate-spin" style={{ color: 'var(--primary)' }} />
+          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+            Loading...
+          </span>
         </div>
       ) : filteredAgents.length === 0 ? (
         <div
