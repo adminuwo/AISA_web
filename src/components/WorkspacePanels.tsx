@@ -871,7 +871,7 @@ export function SettingsPanel({
 
   // Accordion panels matching mobile app's expandable/modal rows
   const [openSection, setOpenSection] = useState<
-    'password' | 'devices' | 'country' | 'language' | 'voice' | 'theme' | 'memories' | null
+    'password' | 'reset-password' | 'devices' | 'country' | 'language' | 'voice' | 'theme' | 'memories' | null
   >(null);
   const [countrySearch, setCountrySearch] = useState('');
   const [showAllLangs, setShowAllLangs] = useState(false);
