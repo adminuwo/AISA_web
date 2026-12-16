@@ -77,15 +77,6 @@ export default function ResetPasswordPage() {
           borderColor: 'var(--card-border)',
         }}
       >
-        <Link
-          href="/login"
-          className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold hover:underline"
-          style={{ color: 'var(--primary-text)' }}
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          {t('signIn') || 'Back to Sign In'}
-        </Link>
-
         <div className="mb-5 text-center">
           <img
             src="/images/aisa-logo.png"

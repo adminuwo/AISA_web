@@ -43,7 +43,7 @@ export default async function MarketplacePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
       />
-      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-8">
         <Suspense fallback={<div className="py-10 text-sm">Loading AI Mall...</div>}>
           <MarketplaceClient initialAgents={initialAgents} showHeader={true} />
         </Suspense>

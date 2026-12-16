@@ -3,7 +3,6 @@ import Link from 'next/link';
 import {
   ArrowRight,
   FileSearch,
-  HelpCircle,
   KeyRound,
   History,
   Lock,
@@ -452,11 +451,9 @@ export function LandingSections() {
               <React.Fragment key={st.step}>
                 <Reveal delay={i * 160} className="h-full">
                   <article
-                    className="flex h-full flex-col rounded-3xl border bg-clip-padding p-4 shadow-xl transition hover:-translate-y-1.5 sm:p-5"
+                    className="flex h-full flex-col rounded-3xl p-4 shadow-xl transition hover:-translate-y-1.5 sm:p-5"
                     style={{
                       background: 'var(--card-bg)',
-                      borderColor: 'var(--card-border)',
-                      borderBottom: `4px solid ${st.accent}`,
                       boxShadow: '0 24px 48px -24px rgba(79, 70, 229, 0.25)',
                     }}
                   >
@@ -545,19 +542,21 @@ export function LandingSections() {
       <Band tone="violet" prev="blue" next="tint">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2 lg:gap-16">
           <Reveal variant="left">
-            <img src="/images/aimall-logo.png" alt="AI Mall" className="h-14 w-14 object-contain" />
-            <h2
-              className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl"
-              style={{ color: 'var(--text-dark)' }}
-            >
-              Meet{' '}
-              <span
-                className="bg-clip-text text-transparent"
-                style={{ backgroundImage: 'linear-gradient(90deg, #6D28D9 0%, #8B5CF6 100%)' }}
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <img src="/images/aimall-logo.png" alt="AI Mall" className="h-12 w-12 shrink-0 object-contain sm:h-14 sm:w-14" />
+              <h2
+                className="text-3xl font-extrabold leading-[1.08] tracking-tight sm:text-5xl"
+                style={{ color: 'var(--text-dark)' }}
               >
-                AI Mall
-              </span>
-            </h2>
+                Meet{' '}
+                <span
+                  className="bg-clip-text text-transparent"
+                  style={{ backgroundImage: 'linear-gradient(90deg, #6D28D9 0%, #8B5CF6 100%)' }}
+                >
+                  AI Mall
+                </span>
+              </h2>
+            </div>
             <p
               className="mt-5 max-w-md text-base leading-relaxed sm:text-lg"
               style={{ color: 'var(--text-muted)' }}
@@ -573,7 +572,7 @@ export function LandingSections() {
             </p>
             <Link
               href="/marketplace"
-              className="mt-8 inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:opacity-95"
+              className="mt-8 hidden items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:opacity-95 lg:inline-flex"
               style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
             >
               Explore AI Mall
@@ -582,7 +581,7 @@ export function LandingSections() {
           </Reveal>
 
           <Reveal variant="right">
-            <div className="relative mx-auto aspect-square w-full max-w-[500px]">
+            <div className="relative mx-auto aspect-square w-full max-w-[360px] sm:max-w-[420px]">
               {/* Orbit ring and spokes */}
               <svg
                 aria-hidden="true"
@@ -638,11 +637,8 @@ export function LandingSections() {
                   className="absolute inset-0 -m-4 animate-ping rounded-full opacity-20"
                   style={{ background: 'var(--primary)', animationDuration: '3s' }}
                 />
-                <span
-                  className="relative flex h-24 w-24 items-center justify-center rounded-full bg-white shadow-xl sm:h-28 sm:w-28"
-                  style={{ boxShadow: '0 20px 50px -12px rgba(124, 58, 237, 0.5)' }}
-                >
-                  <img src="/images/aimall-logo.png" alt="AI Mall" className="h-14 w-14 object-contain sm:h-16 sm:w-16" />
+                <span className="relative flex h-16 w-16 items-center justify-center sm:h-20 sm:w-20">
+                  <img src="/images/aimall-logo.png" alt="AI Mall" className="h-14 w-14 object-contain drop-shadow-md sm:h-16 sm:w-16" />
                 </span>
               </div>
 
@@ -660,8 +656,8 @@ export function LandingSections() {
                       }`}
                       style={{ animationDelay: `${i * 0.7}s` }}
                     >
-                      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white shadow-lg sm:h-16 sm:w-16">
-                        <img src={a.logo} alt={a.name} className="h-8 w-8 rounded-md object-contain sm:h-9 sm:w-9" />
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center sm:h-12 sm:w-12">
+                        <img src={a.logo} alt={a.name} className="h-9 w-9 rounded-xl object-contain drop-shadow-sm sm:h-11 sm:w-11" />
                       </span>
                       <div className="text-center">
                         <p className="text-sm font-extrabold sm:text-base" style={{ color: 'var(--text-dark)' }}>
@@ -677,20 +673,25 @@ export function LandingSections() {
               ))}
             </div>
           </Reveal>
+
+          <div className="flex justify-center lg:hidden">
+            <Link
+              href="/marketplace"
+              className="inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-bold text-white shadow-lg transition hover:-translate-y-0.5 hover:opacity-95"
+              style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+            >
+              Explore AI Mall
+              <ArrowRight className="aisa-nudge h-4 w-4" />
+            </Link>
+          </div>
         </div>
       </Band>
 
       {/* FAQ */}
       <Band tone="tint" prev="violet" next="soft" width="max-w-3xl">
         <Reveal className="text-center">
-          <span
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl"
-            style={{ background: 'var(--pill-bg)', color: 'var(--primary)' }}
-          >
-            <HelpCircle className="h-6 w-6" />
-          </span>
           <h2
-            className="mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl"
+            className="text-3xl font-extrabold tracking-tight sm:text-4xl"
             style={{ color: 'var(--text-dark)' }}
           >
             Common questions
@@ -700,8 +701,8 @@ export function LandingSections() {
           {LANDING_FAQS.map((item, i) => (
             <Reveal key={item.q} delay={i * 90}>
             <details
-              className="group rounded-3xl border px-6 py-4"
-              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+              className="group border-b py-4"
+              style={{ borderColor: 'var(--card-border)' }}
             >
               <summary
                 className="flex cursor-pointer items-center justify-between gap-4 text-base font-bold [&::-webkit-details-marker]:hidden"

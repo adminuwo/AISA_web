@@ -794,7 +794,9 @@ export function SettingsPanel({
   onSubModalChange?: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const { user, isAuthenticated, isBootstrapping, logout, updateLocalUser } = useAuth();
+  const { user, isAuthenticated, isBootstrapping, logout, updateLocalUser, forgotPassword, resetPasswordWithOtp } = useAuth();
+  const [resetStep, setResetStep] = useState<'email' | 'otp'>('email');
+  const [resetEmailVal, setResetEmailVal] = useState('');
   const { themeName, setThemeName } = useTheme();
   const { showPopup } = usePopup();
   const {
@@ -1440,9 +1442,13 @@ export function SettingsPanel({
             )}
           </button>
 
-          <Link
-            href="/reset-password"
-            onClick={onClose}
+          <button
+            type="button"
+            onClick={() => {
+              setResetStep('email');
+              setResetEmailVal(user?.email || '');
+              setOpenSection((prev) => (prev === 'reset-password' ? null : 'reset-password'));
+            }}
             className="aisa-card flex w-full items-center justify-between gap-2.5 rounded-2xl p-3.5 transition hover:opacity-95"
           >
             <span className="flex min-w-0 items-center gap-2.5">
@@ -1457,7 +1463,7 @@ export function SettingsPanel({
               </span>
             </span>
             <ChevronRight className="h-4 w-4 shrink-0" style={{ color: 'var(--text-subtle)' }} />
-          </Link>
+          </button>
 
           <button
             type="button"
@@ -1488,11 +1494,30 @@ export function SettingsPanel({
 
         {openSection === 'password' && (
           <div
-            className="space-y-2.5 rounded-2xl border p-3.5"
-            style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => setOpenSection(null)}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md space-y-3.5 rounded-3xl border p-5 shadow-2xl"
+              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                  {t('changePassword') || 'Change Password'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenSection(null)}
+                  className="rounded-full p-1.5 transition hover:opacity-80"
+                  style={{ background: 'var(--surface-bg)', color: 'var(--text-muted)' }}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             {isAuthenticated ? (
-              <form onSubmit={handleChangePassword} className="grid gap-2.5 sm:grid-cols-3">
+              <form onSubmit={handleChangePassword} className="grid gap-3">
                 <div className="relative flex items-center">
                   <input
                     type={showCurrentPassword ? 'text' : 'password'}
@@ -1554,14 +1579,187 @@ export function SettingsPanel({
                 {t('loginRequiredChangePw') || 'Please sign in to change your password.'}
               </p>
             )}
+            </div>
+          </div>
+        )}
+
+        {openSection === 'reset-password' && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => setOpenSection(null)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md space-y-3.5 rounded-3xl border p-5 shadow-2xl"
+              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                  {t('resetPassword') || 'Reset Password'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenSection(null)}
+                  className="rounded-full p-1.5 transition hover:opacity-80"
+                  style={{ background: 'var(--surface-bg)', color: 'var(--text-muted)' }}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              {resetStep === 'email' ? (
+              <div className="space-y-3">
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Enter your registered email address to receive a 6-digit OTP code.
+                </p>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    const emailInput = (form.elements.namedItem('resetEmail') as HTMLInputElement)?.value?.trim();
+                    if (!emailInput) return;
+                    try {
+                      const msg = await forgotPassword(emailInput);
+                      setResetEmailVal(emailInput);
+                      setResetStep('otp');
+                      void showPopup({ title: 'OTP Sent', message: msg || 'Check your email for the 6-digit OTP code.' });
+                    } catch (err) {
+                      void showPopup({
+                        title: 'Error',
+                        message: err instanceof Error ? err.message : 'Unable to send OTP right now.',
+                      });
+                    }
+                  }}
+                  className="grid gap-3"
+                >
+                  <input
+                    name="resetEmail"
+                    type="email"
+                    required
+                    defaultValue={resetEmailVal || user?.email || ''}
+                    placeholder="Enter your email"
+                    className="w-full rounded-xl border px-3 py-2.5 text-xs outline-none"
+                    style={{
+                      background: 'var(--input-bg)',
+                      borderColor: 'var(--border-light)',
+                      color: 'var(--text-dark)',
+                    }}
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-xl py-2.5 text-xs font-extrabold text-white transition hover:opacity-95"
+                    style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+                  >
+                    SEND OTP CODE
+                  </button>
+                </form>
+              </div>
+              ) : (
+              <div className="space-y-3">
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                  Enter the 6-digit OTP sent to <strong>{resetEmailVal}</strong> and your new password.
+                </p>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    const otpVal = (form.elements.namedItem('resetOtp') as HTMLInputElement)?.value?.trim();
+                    const newPwVal = (form.elements.namedItem('resetNewPw') as HTMLInputElement)?.value;
+                    if (!otpVal || !newPwVal) return;
+                    try {
+                      const msg = await resetPasswordWithOtp({ email: resetEmailVal, otp: otpVal, newPassword: newPwVal });
+                      void showPopup({ title: 'Password Reset', message: msg || 'Your password has been reset successfully.' });
+                      setResetStep('email');
+                      setOpenSection(null);
+                    } catch (err) {
+                      void showPopup({
+                        title: 'Error',
+                        message: err instanceof Error ? err.message : 'Unable to reset password.',
+                      });
+                    }
+                  }}
+                  className="grid gap-3"
+                >
+                  <input
+                    key="reset-otp-input"
+                    name="resetOtp"
+                    type="text"
+                    required
+                    maxLength={6}
+                    autoComplete="one-time-code"
+                    placeholder="Enter 6-digit OTP"
+                    className="w-full rounded-xl border px-3 py-2.5 text-xs outline-none"
+                    style={{
+                      background: 'var(--input-bg)',
+                      borderColor: 'var(--border-light)',
+                      color: 'var(--text-dark)',
+                    }}
+                  />
+                  <div className="relative flex items-center">
+                    <input
+                      key="reset-new-pw-input"
+                      name="resetNewPw"
+                      type={showNewPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      autoComplete="new-password"
+                      placeholder="Enter new password (min. 6 chars)"
+                      className="w-full rounded-xl border py-2.5 pr-9 pl-3 text-xs outline-none"
+                      style={{
+                        background: 'var(--input-bg)',
+                        borderColor: 'var(--border-light)',
+                        color: 'var(--text-dark)',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((v) => !v)}
+                      className="absolute right-2.5 p-1"
+                      style={{ color: 'var(--text-muted)' }}
+                      aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showNewPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
+                  <button
+                    type="submit"
+                    className="rounded-xl py-2.5 text-xs font-extrabold text-white transition hover:opacity-95"
+                    style={{ background: 'linear-gradient(90deg, #4F46E5 0%, #7C3AED 100%)' }}
+                  >
+                    RESET PASSWORD
+                  </button>
+                </form>
+              </div>
+              )}
+            </div>
           </div>
         )}
 
         {openSection === 'devices' && (
           <div
-            className="space-y-2 rounded-2xl border p-3"
-            style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => setOpenSection(null)}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md space-y-3 rounded-3xl border p-5 shadow-2xl"
+              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                  {t('activeSessions') || 'Active Sessions'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenSection(null)}
+                  className="rounded-full p-1.5 transition hover:opacity-80"
+                  style={{ background: 'var(--surface-bg)', color: 'var(--text-muted)' }}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="max-h-[60vh] space-y-2 overflow-y-auto">
             {sessions.length === 0 ? (
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 {isAuthenticated
@@ -1608,6 +1806,8 @@ export function SettingsPanel({
                 </div>
               ))
             )}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -1694,9 +1894,28 @@ export function SettingsPanel({
 
         {openSection === 'country' && (
           <div
-            className="space-y-2 rounded-2xl border p-3"
-            style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => setOpenSection(null)}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md space-y-3 rounded-3xl border p-5 shadow-2xl"
+              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                  {t('countryRegion') || 'Country / Region'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenSection(null)}
+                  className="rounded-full p-1.5 transition hover:opacity-80"
+                  style={{ background: 'var(--surface-bg)', color: 'var(--text-muted)' }}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             <div className="relative flex items-center">
               <Search className="absolute left-2.5 h-3.5 w-3.5" style={{ color: 'var(--text-subtle)' }} />
               <input
@@ -1712,7 +1931,7 @@ export function SettingsPanel({
                 }}
               />
             </div>
-            <div className="grid max-h-40 gap-1 overflow-y-auto sm:grid-cols-2">
+            <div className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
               {filteredCountries.map((c) => (
                 <button
                   key={c.code}
@@ -1732,15 +1951,35 @@ export function SettingsPanel({
                 </button>
               ))}
             </div>
+            </div>
           </div>
         )}
 
         {openSection === 'language' && (
           <div
-            className="space-y-2 rounded-2xl border p-3"
-            style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => setOpenSection(null)}
           >
-            <div className="grid max-h-40 gap-1 overflow-y-auto sm:grid-cols-2">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md space-y-3 rounded-3xl border p-5 shadow-2xl"
+              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                  {t('appLanguage') || 'App Language'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenSection(null)}
+                  className="rounded-full p-1.5 transition hover:opacity-80"
+                  style={{ background: 'var(--surface-bg)', color: 'var(--text-muted)' }}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            <div className="grid max-h-64 gap-1 overflow-y-auto sm:grid-cols-2">
               {displayedLanguages.map((l) => (
                 <button
                   key={l.code}
@@ -1773,14 +2012,34 @@ export function SettingsPanel({
                 ariaLabel={t('showAllLanguages') || 'Show all 19+ languages'}
               />
             </div>
+            </div>
           </div>
         )}
 
         {openSection === 'voice' && (
           <div
-            className="space-y-3 rounded-2xl border p-3.5"
-            style={{ background: 'var(--surface-bg)', borderColor: 'var(--border-light)' }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+            onClick={() => setOpenSection(null)}
           >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-lg space-y-3 rounded-3xl border p-5 shadow-2xl"
+              style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
+                  {t('voiceSpeech') || 'Voice & Speech'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setOpenSection(null)}
+                  className="rounded-full p-1.5 transition hover:opacity-80"
+                  style={{ background: 'var(--surface-bg)', color: 'var(--text-muted)' }}
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             <div>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <span className="text-[11px] font-bold" style={{ color: 'var(--text-dark)' }}>
@@ -1943,6 +2202,7 @@ export function SettingsPanel({
             >
               {t('voiceTestBtn') || 'Test Voice'}
             </button>
+            </div>
           </div>
         )}
       </div>

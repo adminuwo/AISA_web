@@ -197,6 +197,8 @@ const CHAT_WELCOME_COPY: Record<LanguageCode, { heading: string; subheading: str
   },
 };
 
+let inFlightWebChat: { promise: Promise<void> } | null = null;
+
 export function ChatWorkspace({
   belowFoldSeoContent,
 }: {
@@ -210,6 +212,7 @@ export function ChatWorkspace({
 
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(false);
+  const [visibleRecentCount, setVisibleRecentCount] = useState(15);
   const [showArchived, setShowArchived] = useState(false);
   const [lockedExpanded, setLockedExpanded] = useState(true);
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
@@ -218,7 +221,22 @@ export function ChatWorkspace({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [attachment, setAttachment] = useState<AttachedItem | null>(null);
-  const [sending, setSending] = useState(false);
+  const [sending, setSending] = useState(Boolean(inFlightWebChat));
+
+  useEffect(() => {
+    if (!inFlightWebChat) return;
+    let cancelled = false;
+    setSending(true);
+    inFlightWebChat.promise.finally(() => {
+      if (!cancelled) {
+        setSending(false);
+        void refreshSessions();
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [loadingSession, setLoadingSession] = useState(false);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -579,10 +597,11 @@ export function ChatWorkspace({
           {
             id: `err_${Date.now()}`,
             role: 'assistant',
-            text: `Sorry, I ran into an error: ${msg}`,
+            text: 'Something went wrong while generating a response. Please try again in a moment.',
           },
         ]);
       } finally {
+        inFlightWebChat = null;
         setSending(false);
       }
     },
@@ -1576,11 +1595,23 @@ export function ChatWorkspace({
       </div>
 
       {isBootstrapping || loadingSessions ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-6">
-          <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
-          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-            Loading...
-          </span>
+        <div className="space-y-2 py-2" aria-label="Loading chat history">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div
+              key={`skel-${i}`}
+              className="flex items-center gap-2.5 rounded-xl px-2.5 py-2.5 animate-pulse"
+              style={{ background: 'var(--card-bg)' }}
+            >
+              <div className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: 'var(--border-light)' }} />
+              <div
+                className="h-3 rounded-md"
+                style={{
+                  width: `${62 + ((i * 13) % 28)}%`,
+                  background: 'var(--border-light)',
+                }}
+              />
+            </div>
+          ))}
         </div>
       ) : !isAuthenticated ? (
         <p className="px-1 py-2 text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
@@ -1598,13 +1629,6 @@ export function ChatWorkspace({
             )}
           </div>
         )
-      ) : loadingSessions ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-6">
-          <Loader2 className="h-5 w-5 animate-spin" style={{ color: 'var(--primary)' }} />
-          <span className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-            Loading...
-          </span>
-        </div>
       ) : sessions.filter((s) => !s.isArchived).length === 0 ? (
         <p className="px-1 py-3 text-xs" style={{ color: 'var(--text-muted)' }}>
           {t('noSavedChats') || 'No saved chats yet.'}
@@ -1714,8 +1738,29 @@ export function ChatWorkspace({
                   {t('recents') || 'RECENTS'}
                 </div>
               )}
-              {recentSessions.map((item, idx) =>
+              {recentSessions.slice(0, visibleRecentCount).map((item, idx) =>
                 renderSessionRow(item, idx, { prefix: 'sess' })
+              )}
+              {recentSessions.length > visibleRecentCount && (
+                <div
+                  ref={(el) => {
+                    if (!el || typeof IntersectionObserver === 'undefined') return;
+                    const obs = new IntersectionObserver(
+                      (entries) => {
+                        if (entries[0]?.isIntersecting) {
+                          setVisibleRecentCount((c) => c + 15);
+                          obs.disconnect();
+                        }
+                      },
+                      { threshold: 0.1 }
+                    );
+                    obs.observe(el);
+                  }}
+                  className="py-2 text-center text-[11px] font-medium"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  Loading more...
+                </div>
               )}
             </div>
           )}

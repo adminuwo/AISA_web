@@ -43,10 +43,10 @@ function LandingHeader() {
       <Link href="/" aria-label="AISA™ Home" className="inline-flex flex-col items-center">
         <img src="/images/aisa-mark.png" alt="AISA™ Logo" className="h-14 w-14 object-contain sm:h-16 sm:w-16" />
         <span
-          className="-mt-1 text-[13px] font-bold uppercase tracking-[0.4em] sm:text-sm"
+          className="-mt-2.5 pl-2 text-[13px] font-bold uppercase tracking-[0.4em] sm:-mt-3 sm:pl-2.5 sm:text-sm"
           style={{ color: '#6D4AE8' }}
         >
-          AISA<sup className="ml-1 text-[13px] font-extrabold tracking-normal sm:text-base">™</sup>
+          AISA<sup className="ml-0.5 text-base font-extrabold tracking-normal sm:text-lg">™</sup>
         </span>
       </Link>
       <div className="flex items-center gap-3 sm:gap-4">

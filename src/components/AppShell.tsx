@@ -598,7 +598,9 @@ export function AppShell({
                 >
                   <Menu className="h-5 w-5" style={{ color: 'var(--text-dark)' }} />
                 </button>
-                <BackButton iconOnly fallbackHref="/" />
+                <div className="hidden sm:block">
+                  <BackButton iconOnly fallbackHref="/" />
+                </div>
               </div>
 
               <Link href="/" className="flex items-center gap-2">

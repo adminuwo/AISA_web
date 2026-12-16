@@ -167,9 +167,9 @@ export function SeoFooter() {
               />
             </Link>
             <div
-              className="bg-gradient-to-r from-[#8B5CF6] to-[#5B52EC] bg-clip-text text-2xl font-extrabold tracking-tight text-transparent"
+              className="!-mt-3 bg-gradient-to-r from-[#8B5CF6] to-[#5B52EC] bg-clip-text pl-2 text-2xl font-extrabold tracking-tight text-transparent"
             >
-              AISA<sup className="text-[11px]">™</sup>
+              AISA<sup className="ml-0.5 text-sm">™</sup>
             </div>
             <p className="max-w-sm text-base leading-relaxed">
               We are defining the next generation of human-AI collaboration through immersive,

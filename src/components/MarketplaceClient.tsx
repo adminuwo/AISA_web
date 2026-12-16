@@ -96,24 +96,19 @@ function AgentLogo({
         ? 'h-10 w-10 rounded-full'
         : 'h-13 w-13 rounded-2xl';
   const imgDims =
-    size === 'lg' ? 'h-11 w-11' : size === 'sm' ? 'h-7 w-7' : 'h-10 w-10';
+    size === 'lg' ? 'h-16 w-16' : size === 'sm' ? 'h-9 w-9' : 'h-14 w-14';
 
   if (src) {
     return (
-      <div
-        className={`flex shrink-0 items-center justify-center overflow-hidden border shadow-xs ${boxDims}`}
-        style={{ borderColor: 'var(--border-light)', background: 'var(--surface-bg)' }}
-      >
-        <img
-          src={src}
-          alt={`${agent.agentName} logo`}
-          onError={() => setFailed(true)}
-          onLoad={(e) => {
-            if (e.currentTarget.naturalWidth === 0) setFailed(true);
-          }}
-          className={`object-contain ${imgDims}`}
-        />
-      </div>
+      <img
+        src={src}
+        alt={`${agent.agentName} logo`}
+        onError={() => setFailed(true)}
+        onLoad={(e) => {
+          if (e.currentTarget.naturalWidth === 0) setFailed(true);
+        }}
+        className={`shrink-0 rounded-2xl object-contain ${imgDims}`}
+      />
     );
   }
 
@@ -324,36 +319,48 @@ export function MarketplaceClient({
         </header>
       )}
 
-      {/* Search + My Agents */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
-          <Search
-            className="absolute top-3 left-3.5 h-4 w-4"
-            style={{ color: 'var(--text-subtle)' }}
-          />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => {
-              if (!requireLoginPrompt('search marketplace agents')) return;
-              setSearchQuery(e.target.value);
-            }}
-            placeholder={
-              t('searchAgentsPlaceholder') ||
-              'Search AISA™, AI Legal, UWO Connect, AI Education, or any AI agent...'
-            }
-            className="w-full rounded-2xl border py-2.5 pr-4 pl-10 text-sm outline-none"
+      {/* Sticky Search + Category Pills */}
+      <div
+        className="sticky top-0 z-20 -mx-2 space-y-3 rounded-b-2xl px-2 py-2.5 backdrop-blur-md"
+        style={{ background: 'var(--surface-glass, rgba(248, 250, 252, 0.88))' }}
+      >
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="group relative flex-1 rounded-2xl p-[1.5px] transition-all duration-300 focus-within:shadow-[0_0_24px_-4px_rgba(124,58,237,0.45)] hover:shadow-[0_0_18px_-6px_rgba(124,58,237,0.3)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-2xl opacity-40 transition-opacity duration-300 group-hover:opacity-80 group-focus-within:opacity-100"
             style={{
-              background: 'var(--card-bg)',
-              borderColor: 'var(--card-border)',
-              color: 'var(--text-dark)',
+              background: 'linear-gradient(90deg, #7C3AED, #4F46E5, #38BDF8, #7C3AED)',
+              backgroundSize: '200% 100%',
             }}
           />
+          <div className="relative flex items-center rounded-[14.5px]" style={{ background: 'var(--card-bg)' }}>
+            <Search
+              className="pointer-events-none absolute left-3.5 h-4 w-4 transition-colors duration-200 group-focus-within:text-violet-500"
+              style={{ color: 'var(--text-subtle)' }}
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => {
+                if (!requireLoginPrompt('search marketplace agents')) return;
+                setSearchQuery(e.target.value);
+              }}
+              placeholder={
+                t('searchAgentsPlaceholder') ||
+                'Search AISA™, AI Legal, UWO Connect, AI Education, or any AI agent...'
+              }
+              className="w-full rounded-[14.5px] bg-transparent py-2.5 pr-4 pl-10 text-sm outline-none"
+              style={{
+                color: 'var(--text-dark)',
+              }}
+            />
+          </div>
         </div>
       </div>
 
       {/* Category Pills */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2 overflow-x-auto pb-1 lg:justify-center">
         {MARKETPLACE_CATEGORIES.map((cat) => {
           const active = selectedCategory === cat;
           return (
@@ -373,6 +380,7 @@ export function MarketplaceClient({
           );
         })}
       </div>
+      </div>
 
       {/* Mobile-App-Matched Centered Agent Cards */}
       {loadingAgents && filteredAgents.length === 0 ? (
@@ -390,7 +398,7 @@ export function MarketplaceClient({
           {t('noMatchingAgents') || 'No AI agents matched your filter.'}
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredAgents.map((agent) => {
             const id = String(agent._id || agent.id);
             const category = mapCategoryLabel(agent.category);
@@ -409,11 +417,8 @@ export function MarketplaceClient({
                 )}
 
                 <div className="flex w-full flex-col items-center">
-                  <div
-                    className="mb-3 rounded-2xl p-1.5 shadow-xs"
-                    style={{ background: 'var(--input-bg)' }}
-                  >
-                    <AgentLogo agent={agent} size="md" />
+                  <div className="mb-3">
+                    <AgentLogo agent={agent} size="lg" />
                   </div>
 
                   <h3
