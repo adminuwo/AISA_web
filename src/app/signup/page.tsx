@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { LegalPoliciesModal, LegalTab } from '@/components/LegalPoliciesView';
 import { TranslationStrings } from '@/constants/i18n';
-import { useAuth } from '@/context/AuthContext';
+import { preloadAppleIdentityScript, useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePopup } from '@/context/PopupContext';
 import { AppleLogo } from '@/components/AppleLogo';
@@ -47,12 +47,37 @@ const GENDER_KEY_MAP: Record<GenderOption, keyof TranslationStrings> = {
 
 export default function SignupPage() {
   const router = useRouter();
-  const { signup, verifyEmailOtp, resendEmailOtp, signInWithGoogle, googleLoading } =
-    useAuth();
+  const {
+    signup,
+    verifyEmailOtp,
+    resendEmailOtp,
+    signInWithGoogle,
+    googleLoading,
+    signInWithApple,
+    appleLoading,
+  } = useAuth();
   const { t } = useLanguage();
   const { showPopup } = usePopup();
 
   const [step, setStep] = useState<'form' | 'verify'>('form');
+  const [isAppleDevice, setIsAppleDevice] = useState(false);
+
+  useEffect(() => {
+    try {
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+      const isApple =
+        !isAndroid &&
+        (/iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(ua) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+      setIsAppleDevice(isApple);
+      if (isApple) {
+        preloadAppleIdentityScript();
+      }
+    } catch {
+      setIsAppleDevice(false);
+    }
+  }, []);
   const [fullName, setFullName] = useState('');
   const [gender, setGender] = useState<GenderOption>('Male');
   const [role, setRole] = useState('');
@@ -525,19 +550,41 @@ export default function SignupPage() {
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => showPopup({ title: 'Apple Sign-In', message: 'Apple Sign-In will be available soon.' })}
-              className="mt-2.5 flex w-full items-center justify-center gap-2.5 rounded-2xl border py-2.5 text-sm font-bold shadow-xs transition hover:opacity-90"
-              style={{
-                background: 'var(--input-bg)',
-                borderColor: 'var(--card-border)',
-                color: 'var(--text-dark)',
-              }}
-            >
-              <AppleLogo size={18} />
-              <span>Continue with Apple</span>
-            </button>
+            {isAppleDevice && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setError(null);
+                  try {
+                    await signInWithApple();
+                    const pendingShare = getStoredPendingShareId();
+                    showPopup({
+                      type: 'success',
+                      title: t('successTitle') || 'Signed In',
+                      message: `${t('welcome') || 'Welcome'} — AISA™!`,
+                    });
+                    router.replace(
+                      pendingShare
+                        ? `/chat?shareId=${encodeURIComponent(pendingShare)}`
+                        : '/chat'
+                    );
+                  } catch (err) {
+                    if (err instanceof Error && err.message === 'APPLE_CANCELLED') return;
+                    setError(err instanceof Error ? err.message : 'Apple Sign-In failed.');
+                  }
+                }}
+                disabled={appleLoading || googleLoading || loading}
+                className="mt-2.5 flex w-full items-center justify-center gap-2.5 rounded-2xl border py-2.5 text-sm font-bold shadow-xs transition hover:opacity-90 disabled:opacity-60"
+                style={{
+                  background: '#000000',
+                  borderColor: '#000000',
+                  color: '#FFFFFF',
+                }}
+              >
+                <AppleLogo size={18} />
+                <span>{appleLoading ? 'Connecting Apple...' : 'Continue with Apple'}</span>
+              </button>
+            )}
           </>
         )}
 

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, Mail } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
+import { preloadAppleIdentityScript, useAuth } from '@/context/AuthContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { usePopup } from '@/context/PopupContext';
 import { AppleLogo } from '@/components/AppleLogo';
@@ -14,7 +14,7 @@ const REMEMBER_EMAIL_KEY = 'aisa_web_remembered_email';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login, signInWithGoogle, googleLoading } = useAuth();
+  const { login, signInWithGoogle, googleLoading, signInWithApple, appleLoading } = useAuth();
   const { showPopup } = usePopup();
   const { t } = useLanguage();
 
@@ -24,8 +24,23 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAppleDevice, setIsAppleDevice] = useState(false);
 
   useEffect(() => {
+    try {
+      const ua = navigator.userAgent || '';
+      const isAndroid = /Android/i.test(ua);
+      const isApple =
+        !isAndroid &&
+        (/iPhone|iPad|iPod|Macintosh|Mac OS X/i.test(ua) ||
+          (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+      setIsAppleDevice(isApple);
+      if (isApple) {
+        preloadAppleIdentityScript();
+      }
+    } catch {
+      setIsAppleDevice(false);
+    }
     try {
       const saved = window.localStorage.getItem(REMEMBER_EMAIL_KEY);
       if (saved) {
@@ -88,6 +103,25 @@ export default function LoginPage() {
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Google Sign-In failed.');
+    }
+  };
+
+  const handleApple = async () => {
+    setError(null);
+    try {
+      await signInWithApple();
+      const pendingShare = getStoredPendingShareId();
+      showPopup({
+        type: 'success',
+        title: t('successTitle') || 'Signed In',
+        message: `${t('welcome') || 'Welcome'} — AISA™!`,
+      });
+      router.replace(
+        pendingShare ? `/chat?shareId=${encodeURIComponent(pendingShare)}` : '/chat'
+      );
+    } catch (err) {
+      if (err instanceof Error && err.message === 'APPLE_CANCELLED') return;
+      setError(err instanceof Error ? err.message : 'Apple Sign-In failed.');
     }
   };
 
@@ -283,20 +317,23 @@ export default function LoginPage() {
           </span>
         </button>
 
-        {/* Apple Sign-In */}
-        <button
-          type="button"
-          onClick={() => showPopup({ title: 'Apple Sign-In', message: 'Apple Sign-In will be available soon.' })}
-          className="mt-2.5 flex w-full items-center justify-center gap-2.5 rounded-2xl border py-2.5 text-sm font-bold shadow-xs transition hover:opacity-90"
-          style={{
-            background: 'var(--input-bg)',
-            borderColor: 'var(--card-border)',
-            color: 'var(--text-dark)',
-          }}
-        >
-          <AppleLogo size={18} />
-          <span>Continue with Apple</span>
-        </button>
+        {/* Apple Sign-In (Shown ONLY on Apple devices — hidden on Android/Windows browsers) */}
+        {isAppleDevice && (
+          <button
+            type="button"
+            onClick={() => void handleApple()}
+            disabled={appleLoading || googleLoading || loading}
+            className="mt-2.5 flex w-full items-center justify-center gap-2.5 rounded-2xl border py-2.5 text-sm font-bold shadow-xs transition hover:opacity-90 disabled:opacity-60"
+            style={{
+              background: '#000000',
+              borderColor: '#000000',
+              color: '#FFFFFF',
+            }}
+          >
+            <AppleLogo size={18} />
+            <span>{appleLoading ? 'Connecting Apple...' : 'Continue with Apple'}</span>
+          </button>
+        )}
 
         {/* Signup Link */}
         <p className="mt-3.5 text-center text-xs" style={{ color: 'var(--text-muted)' }}>

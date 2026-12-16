@@ -2,7 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { GOOGLE_WEB_CLIENT_ID } from '@/constants/env';
+import { APPLE_WEB_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '@/constants/env';
 import {
   apiClient,
   checkBackendHealth,
@@ -100,6 +100,8 @@ interface AuthContextValue {
   ) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   googleLoading: boolean;
+  signInWithApple: () => Promise<void>;
+  appleLoading: boolean;
   logout: () => void;
   updateLocalUser: (patch: Partial<AuthUser>) => void;
 }
@@ -197,12 +199,79 @@ function loadGoogleIdentityScript(): Promise<void> {
   });
 }
 
+interface AppleAuthWindow extends Window {
+  AppleID?: {
+    auth?: {
+      init: (config: {
+        clientId: string;
+        scope: string;
+        redirectURI: string;
+        state: string;
+        usePopup: boolean;
+      }) => void;
+      signIn: () => Promise<{
+        authorization?: {
+          id_token?: string;
+          code?: string;
+          state?: string;
+        };
+        user?: {
+          email?: string;
+          name?: {
+            firstName?: string;
+            lastName?: string;
+          };
+        };
+      }>;
+    };
+  };
+}
+
+const APPLE_JS_SDK_URL =
+  'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
+
+function loadAppleIdentityScript(): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('Sign in with Apple requires a browser.'));
+  }
+  const win = window as AppleAuthWindow;
+  if (win.AppleID?.auth) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.querySelector<HTMLScriptElement>(
+      `script[src="${APPLE_JS_SDK_URL}"]`
+    );
+    if (existing) {
+      existing.addEventListener('load', () => resolve(), { once: true });
+      existing.addEventListener(
+        'error',
+        () => reject(new Error('Failed to load Apple Sign-In script.')),
+        { once: true }
+      );
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = APPLE_JS_SDK_URL;
+    script.async = true;
+    script.defer = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error('Failed to load Apple Sign-In script.'));
+    document.head.appendChild(script);
+  });
+}
+
+export function preloadAppleIdentityScript(): void {
+  void loadAppleIdentityScript().catch(() => {});
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isBootstrapping, setIsBootstrapping] = useState(true);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [appleLoading, setAppleLoading] = useState(false);
   const wasAuthenticatedRef = useRef(false);
 
   useEffect(() => {
@@ -546,6 +615,79 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const signInWithApple = async () => {
+    setAppleLoading(true);
+    try {
+      const win = window as AppleAuthWindow;
+      if (!win.AppleID?.auth) {
+        await loadAppleIdentityScript();
+      }
+      const appleAuth = win.AppleID?.auth;
+      if (!appleAuth) {
+        throw new Error('Sign in with Apple is unavailable in this browser.');
+      }
+
+      const state =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `aisa_${Date.now()}`;
+      const redirectURI = `${window.location.origin}/login`;
+
+      appleAuth.init({
+        clientId: APPLE_WEB_CLIENT_ID,
+        scope: 'name email',
+        redirectURI,
+        state,
+        usePopup: true,
+      });
+
+      const response = await appleAuth.signIn();
+      const identityToken = response?.authorization?.id_token;
+      if (!identityToken) {
+        throw new Error('Apple Sign-In did not return an identity token.');
+      }
+
+      clearAuthToken();
+      setUser(null);
+      setIsAuthenticated(false);
+
+      const { data } = await apiClient.post<AuthResponse>('/auth/apple', {
+        identityToken,
+        email: response?.user?.email || undefined,
+        fullName: response?.user?.name
+          ? {
+              givenName: response.user.name.firstName || '',
+              familyName: response.user.name.lastName || '',
+            }
+          : undefined,
+      });
+
+      const result = extractAuthResult(data, response?.user?.email);
+      if (result.token) {
+        setAuthToken(result.token);
+      }
+      if (result.user) {
+        setUser(result.user);
+        setStoredUser(result.user);
+      }
+      setIsAuthenticated(true);
+    } catch (err: unknown) {
+      const code = String(
+        (err as { error?: string; code?: string })?.error ||
+          (err as { code?: string })?.code ||
+          ''
+      );
+      if (code === 'popup_closed_by_user' || code === 'user_cancelled_authorize') {
+        throw new Error('APPLE_CANCELLED');
+      }
+      throw err instanceof Error
+        ? err
+        : new Error('Apple Sign-In failed. Please try again.');
+    } finally {
+      setAppleLoading(false);
+    }
+  };
+
   const logout = useCallback(() => {
     const activeToken = getAuthToken();
     void logoutCurrentDeviceSession(activeToken);
@@ -579,6 +721,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         googleLogin,
         signInWithGoogle,
         googleLoading,
+        signInWithApple,
+        appleLoading,
         logout,
         updateLocalUser,
       }}
