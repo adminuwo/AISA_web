@@ -19,7 +19,7 @@ COPY . .
 
 # Public build-time environment variables (override via --build-arg in CI/CD if needed)
 ARG NEXT_PUBLIC_SITE_URL=https://aisa24.com
-ARG NEXT_PUBLIC_API_BASE_URL=https://aisa24-backend.prouddune-b42384ed.centralindia.azurecontainerapps.io/api
+ARG NEXT_PUBLIC_API_BASE_URL=https://api.aisa24.com/api
 ARG NEXT_PUBLIC_ASSET_BASE_URL=https://aimall24.com
 ARG NEXT_PUBLIC_GOOGLE_CLIENT_ID=743928421487-11ekdipsot3ai7elrfq6j90t2qiiu37f.apps.googleusercontent.com
 
