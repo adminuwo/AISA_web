@@ -2070,7 +2070,7 @@ export function SettingsPanel({
             >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-extrabold" style={{ color: 'var(--text-dark)' }}>
-                  {t('voiceSpeech') || 'Voice & Speech'}
+                  Voice & Speech
                 </h3>
                 <button
                   type="button"
