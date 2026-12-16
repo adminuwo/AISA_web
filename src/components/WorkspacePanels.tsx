@@ -214,6 +214,18 @@ function formatVoiceMins(seconds: number): string {
   return rem > 0 ? `${mins}m ${rem}s` : `${mins}m`;
 }
 
+function formatInr(amount: number): string {
+  const safe = Math.max(0, Number(amount) || 0);
+  return Number.isInteger(safe)
+    ? safe.toLocaleString('en-IN')
+    : safe.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function withGstTotal(baseInr: number, providedTotal?: number): number {
+  if (typeof providedTotal === 'number' && providedTotal > 0) return providedTotal;
+  return Number((Math.round(baseInr * 118) / 100).toFixed(2));
+}
+
 export function PlansPanel({ onClose }: { onClose?: () => void }) {
   const router = useRouter();
   const { t } = useLanguage();
@@ -281,6 +293,7 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
         currency: order.currency,
         name: order.name,
         description: order.description,
+        ...(order.logoUrl ? { image: order.logoUrl } : {}),
         order_id: order.orderId,
         prefill: order.prefill,
         theme: { color: '#5555FF' },
@@ -522,6 +535,13 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
           const isHighlighted = plan.id === 'plus';
           const priceAmount =
             billingCycle === 'yearly' ? plan.yearlyPriceInr : plan.monthlyPriceInr;
+          const totalPayable =
+            plan.id === 'free'
+              ? 0
+              : withGstTotal(
+                  priceAmount,
+                  billingCycle === 'yearly' ? plan.yearlyTotalInr : plan.monthlyTotalInr
+                );
           const isBusy = payingItemId === plan.id;
 
           return (
@@ -593,9 +613,15 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
                   </span>
                 </div>
 
+                {plan.id !== 'free' ? (
+                  <p className="mt-1 text-[11px] font-semibold" style={{ color: '#10B981' }}>
+                    + 18% GST · Total Payable: ₹{formatInr(totalPayable)}
+                  </p>
+                ) : null}
+
                 {plan.id !== 'free' && billingCycle === 'yearly' ? (
-                  <p className="mt-0.5 text-[11px] font-semibold" style={{ color: '#10B981' }}>
-                    Just ₹{Math.round(plan.yearlyPriceInr / 12)}/mo · 2 months free
+                  <p className="mt-0.5 text-[11px] font-semibold" style={{ color: 'var(--primary-text)' }}>
+                    Just ₹{Math.round(plan.yearlyPriceInr / 12)}/mo base · 2 months free
                   </p>
                 ) : null}
 
@@ -652,8 +678,8 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
                     {isBusy
                       ? 'Opening Razorpay...'
                       : isCurrent
-                        ? `Extend ${plan.name} — ₹${priceAmount.toLocaleString('en-IN')}`
-                        : `Upgrade to ${plan.name.replace('AISA™ ', '')} — ₹${priceAmount.toLocaleString('en-IN')}`}
+                        ? `Extend ${plan.name} — ₹${formatInr(totalPayable)}`
+                        : `Upgrade to ${plan.name.replace('AISA™ ', '')} — ₹${formatInr(totalPayable)}`}
                   </span>
                 </button>
               )}
@@ -688,7 +714,16 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
             </div>
             <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
               {billingData?.voiceTopup?.description ||
-                'Need extra Live Voice, Speaker TTS or Mic minutes? Add 30 extra minutes anytime for just ₹49.'}
+                'Need extra Live Voice, Speaker TTS or Mic minutes? Add 30 extra minutes anytime for ₹49 + 18% GST.'}
+            </p>
+            <p className="mt-1 text-[11px] font-semibold" style={{ color: '#10B981' }}>
+              ₹{billingData?.voiceTopup?.priceInr || 49} + 18% GST · Total Payable: ₹
+              {formatInr(
+                withGstTotal(
+                  billingData?.voiceTopup?.priceInr || 49,
+                  billingData?.voiceTopup?.totalInr
+                )
+              )}
             </p>
           </div>
         </div>
@@ -703,7 +738,14 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : null}
           <span>
-            {payingItemId === 'voice_topup_30' ? 'Opening Razorpay...' : 'Buy +30 Mins — ₹49'}
+            {payingItemId === 'voice_topup_30'
+              ? 'Opening Razorpay...'
+              : `Buy +30 Mins — ₹${formatInr(
+                  withGstTotal(
+                    billingData?.voiceTopup?.priceInr || 49,
+                    billingData?.voiceTopup?.totalInr
+                  )
+                )}`}
           </span>
         </button>
       </div>
@@ -775,7 +817,7 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
       ) : null}
 
       <p className="text-center text-[11px]" style={{ color: 'var(--text-muted)' }}>
-        *Unlimited text chats include Fair Usage protection (Plus: 100/day, Pro: 300/day). UPI, Cards &amp; NetBanking secured by Razorpay.
+        *Base prices exclude 18% GST (total payable shown above). Unlimited text chats include Fair Usage protection (Plus: 100/day, Pro: 300/day). UPI, Cards &amp; NetBanking secured by Razorpay.
       </p>
     </div>
   );
