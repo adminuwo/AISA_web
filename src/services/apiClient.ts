@@ -8,6 +8,15 @@ import {
   setStoredUser,
 } from './webStorage';
 
+export class ApiError extends Error {
+  status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 let authToken: string | null = null;
 let unauthorizedHandler: (() => void) | null = null;
 
@@ -97,7 +106,7 @@ async function parseResponse<T>(
             : `HTTP ${response.status}`;
 
     console.warn(`[API Error] ${method} ${url} -> ${response.status}: ${errMsg}`);
-    throw new Error(errMsg);
+    throw new ApiError(errMsg, response.status);
   }
 
   return { data: parsed as T };

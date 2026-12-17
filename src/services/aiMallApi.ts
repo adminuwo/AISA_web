@@ -58,13 +58,21 @@ export interface ChatSession {
   createdAt?: string;
 }
 
+export interface ChatMessageAttachmentRecord {
+  type?: string;
+  url?: string;
+  name?: string;
+  mimeType?: string;
+}
+
 export interface ChatMessageRecord {
   _id?: string;
   id?: string;
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'model';
   content?: string;
   text?: string;
   message?: string;
+  attachments?: ChatMessageAttachmentRecord[];
   createdAt?: string;
 }
 
@@ -173,6 +181,9 @@ export async function getChatSessions(): Promise<ChatSession[]> {
 export async function getChatSessionMessages(sessionId: string): Promise<{
   sessionId: string;
   title?: string;
+  pendingStatus?: 'idle' | 'processing' | 'failed';
+  pendingMessageId?: string;
+  pendingStartedAt?: number;
   messages: ChatMessageRecord[];
 }> {
   const { data } = await apiClient.get<{
@@ -180,11 +191,17 @@ export async function getChatSessionMessages(sessionId: string): Promise<{
     id?: string;
     sessionId?: string;
     title?: string;
+    pendingStatus?: 'idle' | 'processing' | 'failed';
+    pendingMessageId?: string;
+    pendingStartedAt?: number;
     messages?: ChatMessageRecord[];
     data?: {
       _id?: string;
       id?: string;
       sessionId?: string;
+      pendingStatus?: 'idle' | 'processing' | 'failed';
+      pendingMessageId?: string;
+      pendingStartedAt?: number;
       messages?: ChatMessageRecord[];
       title?: string;
     };
@@ -199,6 +216,9 @@ export async function getChatSessionMessages(sessionId: string): Promise<{
   return {
     sessionId: data?.sessionId || data?.data?.sessionId || sessionId || data?._id || data?.id || '',
     title: data?.title || data?.data?.title,
+    pendingStatus: data?.pendingStatus || data?.data?.pendingStatus || 'idle',
+    pendingMessageId: data?.pendingMessageId || data?.data?.pendingMessageId || '',
+    pendingStartedAt: data?.pendingStartedAt ?? data?.data?.pendingStartedAt ?? 0,
     messages: msgs,
   };
 }
@@ -208,6 +228,9 @@ export interface ChatApiPayload {
   displayContent?: string;
   message?: string;
   sessionId?: string | null;
+  userMessageId?: string;
+  assistantMessageId?: string;
+  attachmentsMeta?: Array<{ type: 'image' | 'document'; name: string; mimeType?: string }>;
   history?: Array<{ role: 'user' | 'assistant'; content: string }>;
   agentId?: string;
   language?: string;
@@ -227,6 +250,8 @@ export interface ChatApiResponse {
   _id?: string;
   id?: string;
   messageId?: string;
+  userMessageId?: string;
+  persisted?: boolean;
 }
 
 export async function sendChatMessage(
@@ -242,6 +267,13 @@ export async function sendChatMessage(
     `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
   const cleanUserText = (payload.displayContent ?? payload.content).trim();
+  const userMsgId = payload.userMessageId || `user_${Date.now()}`;
+  const requestedAssistantId = payload.assistantMessageId || `ai_${Date.now()}`;
+  const storedUser = getStoredUser<{
+    personalizations?: { saveHistory?: boolean };
+  }>();
+  const shouldSaveHistory = storedUser?.personalizations?.saveHistory !== false;
+
   const explicitLang = payload.language?.trim();
   const shouldInjectLangHint =
     Boolean(explicitLang) &&
@@ -253,9 +285,14 @@ export async function sendChatMessage(
 
   const { data } = await apiClient.post<ChatApiResponse | string>('/chat', {
     content: effectivePrompt,
+    displayContent: cleanUserText,
     message: effectivePrompt,
     history: payload.history ?? [],
     sessionId: sid,
+    userMessageId: userMsgId,
+    assistantMessageId: requestedAssistantId,
+    saveHistory: shouldSaveHistory,
+    ...(payload.attachmentsMeta?.length ? { attachmentsMeta: payload.attachmentsMeta } : {}),
     ...(payload.agentId ? { agentId: payload.agentId } : {}),
     ...(payload.language ? { language: payload.language } : {}),
     ...(payload.systemInstruction ? { systemInstruction: payload.systemInstruction } : {}),
@@ -277,21 +314,19 @@ export async function sendChatMessage(
   const assistantMsgId =
     typeof data !== 'string' && data.messageId
       ? data.messageId
-      : `ai_${Date.now()}`;
-  const userMsgId = `user_${Date.now()}`;
+      : requestedAssistantId;
+  const resolvedUserMsgId =
+    typeof data !== 'string' && data.userMessageId ? data.userMessageId : userMsgId;
+  const serverPersisted =
+    typeof data === 'object' && data !== null && data.persisted === true;
   const sessionTitle = cleanUserText.slice(0, 42) || 'New Chat';
 
-  try {
-    const storedUser = getStoredUser<{
-      personalizations?: { saveHistory?: boolean };
-    }>();
-    const shouldSaveHistory = storedUser?.personalizations?.saveHistory !== false;
-
-    if (shouldSaveHistory) {
+  if (!serverPersisted && shouldSaveHistory) {
+    try {
       await apiClient.post(`/chat/${encodeURIComponent(sid)}/message`, {
         title: sessionTitle,
         message: {
-          id: userMsgId,
+          id: resolvedUserMsgId,
           role: 'user',
           content: cleanUserText,
           timestamp: Date.now(),
@@ -306,16 +341,16 @@ export async function sendChatMessage(
           timestamp: Date.now(),
         },
       });
+    } catch (saveErr) {
+      console.warn('[Chat] Failed to persist chat history:', saveErr);
     }
-  } catch (saveErr) {
-    console.warn('[Chat] Failed to persist chat history:', saveErr);
   }
 
   return {
     reply,
     sessionId: sid,
     messageId: assistantMsgId,
-    userMessageId: userMsgId,
+    userMessageId: resolvedUserMsgId,
   };
 }
 

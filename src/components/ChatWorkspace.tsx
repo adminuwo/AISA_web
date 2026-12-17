@@ -50,7 +50,9 @@ import { parseClarifyingMessage, buildClarifyingSystemInstruction, parseFollowUp
 import { getNeuralVoiceById } from '@/utils/voiceSettings';
 import { pickFileWithSafeStartDir } from '@/utils/webFilePicker';
 import { LanguageCode } from '@/constants/i18n';
+import { ApiError } from '@/services/apiClient';
 import {
+  ChatMessageRecord,
   ChatSession,
   continueSharedChatSession,
   deleteChatSession,
@@ -197,7 +199,85 @@ const CHAT_WELCOME_COPY: Record<LanguageCode, { heading: string; subheading: str
   },
 };
 
-let inFlightWebChat: { promise: Promise<void> } | null = null;
+const PENDING_CHAT_JOB_KEY = 'aisa_pending_chat_job';
+const PENDING_JOB_MAX_AGE_MS = 5 * 60 * 1000;
+
+interface PendingChatJob {
+  sessionId: string;
+  userMessageId: string;
+  assistantMessageId: string;
+  startedAt: number;
+}
+
+function readPendingChatJob(): PendingChatJob | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(PENDING_CHAT_JOB_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingChatJob>;
+    if (!parsed?.sessionId || !parsed?.startedAt) {
+      window.localStorage.removeItem(PENDING_CHAT_JOB_KEY);
+      return null;
+    }
+    if (Date.now() - Number(parsed.startedAt) > PENDING_JOB_MAX_AGE_MS) {
+      window.localStorage.removeItem(PENDING_CHAT_JOB_KEY);
+      return null;
+    }
+    return {
+      sessionId: String(parsed.sessionId),
+      userMessageId: String(parsed.userMessageId || ''),
+      assistantMessageId: String(parsed.assistantMessageId || ''),
+      startedAt: Number(parsed.startedAt),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writePendingChatJob(job: PendingChatJob): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PENDING_CHAT_JOB_KEY, JSON.stringify(job));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearPendingChatJob(expectedSessionId?: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (expectedSessionId) {
+      const current = readPendingChatJob();
+      if (current && current.sessionId !== expectedSessionId) return;
+    }
+    window.localStorage.removeItem(PENDING_CHAT_JOB_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function mapBackendMessages(records: ChatMessageRecord[]): ChatMessage[] {
+  return records.map((m, idx) => {
+    const firstAtt = Array.isArray(m.attachments) ? m.attachments[0] : undefined;
+    const isImage =
+      firstAtt?.type === 'image' ||
+      Boolean(firstAtt?.mimeType && firstAtt.mimeType.startsWith('image/'));
+    return {
+      id: m.id || m._id || `m_${idx}_${Date.now()}`,
+      role: String(m.role) === 'assistant' || String(m.role) === 'model' ? 'assistant' : 'user',
+      text: m.content || m.text || m.message || '',
+      ...(firstAtt
+        ? {
+            attachment: {
+              kind: isImage ? 'image' : 'document',
+              name: firstAtt.name || (isImage ? 'Image' : 'Document'),
+              previewUrl: firstAtt.url || undefined,
+            },
+          }
+        : {}),
+    };
+  });
+}
 
 export function ChatWorkspace({
   belowFoldSeoContent,
@@ -221,23 +301,11 @@ export function ChatWorkspace({
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [attachment, setAttachment] = useState<AttachedItem | null>(null);
-  const [sending, setSending] = useState(Boolean(inFlightWebChat));
-
-  useEffect(() => {
-    if (!inFlightWebChat) return;
-    let cancelled = false;
-    setSending(true);
-    inFlightWebChat.promise.finally(() => {
-      if (!cancelled) {
-        setSending(false);
-        void refreshSessions();
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [sending, setSending] = useState(false);
   const [loadingSession, setLoadingSession] = useState(false);
+  const pollTokenRef = useRef(0);
+  const visibilityWakeRef = useRef<(() => void) | null>(null);
+  const restoredPendingRef = useRef(false);
 
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
@@ -338,14 +406,7 @@ export function ChatWorkspace({
         setActiveSessionId(pendingGuestSid);
         getChatSessionMessages(pendingGuestSid)
           .then((data) => {
-            setMessages(
-              data.messages.map((m, idx) => ({
-                id: m._id || m.id || `m_${idx}_${Date.now()}`,
-                backendId: m._id || m.id,
-                role: m.role === 'user' ? 'user' : 'assistant',
-                text: m.content || m.text || m.message || '',
-              }))
-            );
+            setMessages(mapBackendMessages(data.messages));
           })
           .catch(() => {});
       }
@@ -452,6 +513,114 @@ export function ChatWorkspace({
     [isAuthenticated]
   );
 
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        visibilityWakeRef.current?.();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, []);
+
+  const pollPendingSession = useCallback(
+    async (
+      sessionId: string,
+      expectedAssistantId: string,
+      expectedUserMsgId: string
+    ): Promise<'completed' | 'failed' | 'cancelled'> => {
+      const myToken = ++pollTokenRef.current;
+      let missCount = 0;
+
+      const waitForNextTick = (ms: number) =>
+        new Promise<void>((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            visibilityWakeRef.current = null;
+            clearTimeout(timer);
+            resolve();
+          };
+          const timer = setTimeout(finish, ms);
+          visibilityWakeRef.current = finish;
+        });
+
+      try {
+        for (let attempt = 0; attempt < 45; attempt++) {
+          if (pollTokenRef.current !== myToken) return 'cancelled';
+
+          try {
+            const data = await getChatSessionMessages(sessionId);
+            if (pollTokenRef.current !== myToken) return 'cancelled';
+            missCount = 0;
+
+            if (data.messages.length > 0) {
+              setActiveSessionId(data.sessionId || sessionId);
+              setMessages(mapBackendMessages(data.messages));
+            }
+
+            const hasExpectedAssistant = expectedAssistantId
+              ? data.messages.some((m) => (m.id || m._id) === expectedAssistantId)
+              : false;
+            const userIdx = expectedUserMsgId
+              ? data.messages.findIndex((m) => (m.id || m._id) === expectedUserMsgId)
+              : -1;
+            const hasAssistantAfterUser =
+              userIdx >= 0 &&
+              data.messages
+                .slice(userIdx + 1)
+                .some(
+                  (m) =>
+                    String(m.role) === 'assistant' || String(m.role) === 'model'
+                );
+            const lastMsg = data.messages[data.messages.length - 1];
+            const lastIsAssistantAndIdle =
+              data.pendingStatus === 'idle' &&
+              Boolean(lastMsg) &&
+              (String(lastMsg?.role) === 'assistant' ||
+                String(lastMsg?.role) === 'model');
+
+            if (hasExpectedAssistant || hasAssistantAfterUser || lastIsAssistantAndIdle) {
+              clearPendingChatJob(sessionId);
+              setSending(false);
+              void refreshSessions();
+              return 'completed';
+            }
+
+            if (data.pendingStatus === 'failed') {
+              clearPendingChatJob(sessionId);
+              setSending(false);
+              return 'failed';
+            }
+          } catch (pollErr) {
+            if (pollTokenRef.current !== myToken) return 'cancelled';
+            missCount += 1;
+            const status = pollErr instanceof ApiError ? pollErr.status : undefined;
+            if (status === 401 || status === 403 || (status === 404 && missCount >= 3)) {
+              clearPendingChatJob(sessionId);
+              setSending(false);
+              return 'failed';
+            }
+          }
+
+          await waitForNextTick(2000);
+        }
+
+        if (pollTokenRef.current !== myToken) return 'cancelled';
+        clearPendingChatJob(sessionId);
+        setSending(false);
+        return 'failed';
+      } finally {
+        visibilityWakeRef.current = null;
+      }
+    },
+    [refreshSessions]
+  );
+
   const handleSend = useCallback(
     async (overrideText?: string) => {
       // Guests are allowed up to 4 free chats (enforced by backend)
@@ -465,11 +634,25 @@ export function ChatWorkspace({
           : `Please analyze ${attachment?.name || 'this document'}.`);
 
       const currentAttachment = attachment;
+      const sid =
+        activeSessionId ||
+        `sess_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const userMsgId = `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const assistantMsgId = `a_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      pollTokenRef.current += 1;
       stopSpeaking();
       setInputText('');
       setAttachment(null);
       setSending(true);
       setStatusBanner(null);
+      setActiveSessionId(sid);
+      writePendingChatJob({
+        sessionId: sid,
+        userMessageId: userMsgId,
+        assistantMessageId: assistantMsgId,
+        startedAt: Date.now(),
+      });
 
       const editIdx =
         !overrideText && editingMsgId
@@ -477,7 +660,7 @@ export function ChatWorkspace({
           : -1;
 
       const userMsg: ChatMessage = {
-        id: `u_${Date.now()}`,
+        id: userMsgId,
         role: 'user',
         text: effectiveText,
         attachment: currentAttachment
@@ -520,7 +703,18 @@ export function ChatWorkspace({
         const res = await sendChatMessage({
           content: effectiveText,
           displayContent: effectiveText,
-          sessionId: activeSessionId,
+          sessionId: sid,
+          userMessageId: userMsgId,
+          assistantMessageId: assistantMsgId,
+          attachmentsMeta: currentAttachment
+            ? [
+                {
+                  type: currentAttachment.kind,
+                  name: currentAttachment.name,
+                  mimeType: currentAttachment.mimeType,
+                },
+              ]
+            : undefined,
           history,
           language: language.name,
           systemInstruction: buildClarifyingSystemInstruction(
@@ -548,13 +742,15 @@ export function ChatWorkspace({
               : undefined,
         });
 
+        clearPendingChatJob(sid);
         const aiMsg: ChatMessage = {
-          id: res.messageId || `a_${Date.now()}`,
+          id: res.messageId || assistantMsgId,
           role: 'assistant',
           text: res.reply,
         };
         setMessages((prev) => [...prev, aiMsg]);
         setActiveSessionId(res.sessionId);
+        setSending(false);
         void refreshSessions();
         if (
           isAuthenticated &&
@@ -573,8 +769,10 @@ export function ChatWorkspace({
         const msg =
           err instanceof Error ? err.message : 'Unable to reach AISA right now.';
         if (!isAuthenticated && /guest|4 free|log in/i.test(msg)) {
-          if (activeSessionId && typeof window !== 'undefined') {
-            sessionStorage.setItem('aisa_pending_guest_session', activeSessionId);
+          clearPendingChatJob(sid);
+          setSending(false);
+          if (typeof window !== 'undefined') {
+            sessionStorage.setItem('aisa_pending_guest_session', sid);
           }
           requireLoginPrompt('continue chatting with AISA™');
           return;
@@ -584,6 +782,8 @@ export function ChatWorkspace({
             msg
           )
         ) {
+          clearPendingChatJob(sid);
+          setSending(false);
           showPopup({
             type: 'info',
             title: 'Plan Limit Reached',
@@ -592,6 +792,23 @@ export function ChatWorkspace({
           router.push('/plans');
           return;
         }
+
+        const isRecoverableDisconnect =
+          !(err instanceof ApiError) ||
+          err.status === 408 ||
+          err.status === 502 ||
+          err.status === 503 ||
+          err.status === 504;
+
+        if (isRecoverableDisconnect) {
+          const outcome = await pollPendingSession(sid, assistantMsgId, userMsgId);
+          if (outcome === 'completed' || outcome === 'cancelled') {
+            return;
+          }
+        }
+
+        clearPendingChatJob(sid);
+        setSending(false);
         setMessages((prev) => [
           ...prev,
           {
@@ -600,9 +817,6 @@ export function ChatWorkspace({
             text: 'Something went wrong while generating a response. Please try again in a moment.',
           },
         ]);
-      } finally {
-        inFlightWebChat = null;
-        setSending(false);
       }
     },
     [
@@ -610,44 +824,66 @@ export function ChatWorkspace({
       attachment,
       editingMsgId,
       inputText,
+      isAuthenticated,
       language,
       messages,
+      pollPendingSession,
       refreshSessions,
-      sending,
-      stopSpeaking,
       requireLoginPrompt,
       router,
+      sending,
       showPopup,
+      stopSpeaking,
+      updateLocalUser,
+      user?.personalizations,
     ]
   );
 
-  const loadSession = useCallback(async (session: ChatSession) => {
-    const sid = session.sessionId || session._id || session.id;
-    if (!sid) return;
-    setRightView('chat');
-    if (session.isLocked) {
-      setPinInput('');
-      setPinError(null);
-      setPinModal({ mode: 'unlock', sessionId: sid, intent: 'open' });
-      return;
-    }
-    setLoadingSession(true);
-    try {
-      const data = await getChatSessionMessages(sid);
-      setActiveSessionId(data.sessionId);
-      setMessages(
-        data.messages.map((m, idx) => ({
-          id: m.id || m._id || `m_${idx}_${Date.now()}`,
-          role: String(m.role) === 'assistant' ? 'assistant' : 'user',
-          text: m.content || m.text || m.message || '',
-        }))
-      );
-    } catch (err) {
-      setStatusBanner(err instanceof Error ? err.message : 'Could not load chat.');
-    } finally {
-      setLoadingSession(false);
-    }
-  }, []);
+  const loadSession = useCallback(
+    async (session: ChatSession) => {
+      const sid = session.sessionId || session._id || session.id;
+      if (!sid) return;
+      setRightView('chat');
+      if (session.isLocked) {
+        setPinInput('');
+        setPinError(null);
+        setPinModal({ mode: 'unlock', sessionId: sid, intent: 'open' });
+        return;
+      }
+      pollTokenRef.current += 1;
+      setSending(false);
+      setLoadingSession(true);
+      try {
+        const data = await getChatSessionMessages(sid);
+        setActiveSessionId(data.sessionId);
+        setMessages(mapBackendMessages(data.messages));
+        if (data.pendingStatus === 'processing') {
+          setSending(true);
+          void pollPendingSession(
+            data.sessionId || sid,
+            data.pendingMessageId || '',
+            ''
+          ).then((outcome) => {
+            if (outcome === 'failed') {
+              setMessages((prev) => [
+                ...prev,
+                {
+                  id: `err_${Date.now()}`,
+                  role: 'assistant',
+                  text: 'Something went wrong while generating a response. Please try again in a moment.',
+                },
+              ]);
+            }
+          });
+        }
+      } catch (err) {
+        setStatusBanner(err instanceof Error ? err.message : 'Could not load chat.');
+      } finally {
+        setLoadingSession(false);
+      }
+    },
+    [pollPendingSession]
+  );
 
   useEffect(() => {
     handleSendRef.current = handleSend;
@@ -670,13 +906,7 @@ export function ChatWorkspace({
       void continueSharedChatSession(shareParam)
         .then((forked) => {
           setActiveSessionId(forked.sessionId);
-          setMessages(
-            forked.messages.map((m, idx) => ({
-              id: m.id || m._id || `shared_${idx}_${Date.now()}`,
-              role: String(m.role) === 'assistant' ? 'assistant' : 'user',
-              text: m.content || m.text || m.message || '',
-            }))
-          );
+          setMessages(mapBackendMessages(forked.messages));
           void refreshSessions();
           router.replace('/chat');
         })
@@ -688,6 +918,9 @@ export function ChatWorkspace({
     if (newChatParam && newChatParam !== lastNewChatRef.current) {
       lastNewChatRef.current = newChatParam;
       lastLoadedSessionRef.current = null;
+      pollTokenRef.current += 1;
+      clearPendingChatJob();
+      setSending(false);
       setActiveSessionId(null);
       setMessages([]);
       setInputText('');
@@ -706,10 +939,87 @@ export function ChatWorkspace({
       initializedPromptRef.current = true;
       void handleSendRef.current(promptParam);
       router.replace('/chat');
+      return;
+    }
+
+    if (!isBootstrapping && !restoredPendingRef.current) {
+      restoredPendingRef.current = true;
+      const pendingJob = readPendingChatJob();
+      if (pendingJob) {
+        setLoadingSession(true);
+        void getChatSessionMessages(pendingJob.sessionId)
+          .then((data) => {
+            if (data.messages.length > 0) {
+              setActiveSessionId(data.sessionId || pendingJob.sessionId);
+              setMessages(mapBackendMessages(data.messages));
+            }
+            const hasExpectedAssistant = pendingJob.assistantMessageId
+              ? data.messages.some(
+                  (m) => (m.id || m._id) === pendingJob.assistantMessageId
+                )
+              : false;
+            const userIdx = pendingJob.userMessageId
+              ? data.messages.findIndex(
+                  (m) => (m.id || m._id) === pendingJob.userMessageId
+                )
+              : -1;
+            const hasAssistantAfterUser =
+              userIdx >= 0 &&
+              data.messages
+                .slice(userIdx + 1)
+                .some(
+                  (m) =>
+                    String(m.role) === 'assistant' || String(m.role) === 'model'
+                );
+            const lastMsg = data.messages[data.messages.length - 1];
+            const lastIsAssistantAndIdle =
+              data.pendingStatus === 'idle' &&
+              Boolean(lastMsg) &&
+              (String(lastMsg?.role) === 'assistant' ||
+                String(lastMsg?.role) === 'model');
+
+            if (hasExpectedAssistant || hasAssistantAfterUser || lastIsAssistantAndIdle) {
+              clearPendingChatJob(pendingJob.sessionId);
+              void refreshSessions();
+              return;
+            }
+
+            if (data.pendingStatus === 'processing') {
+              setSending(true);
+              void pollPendingSession(
+                pendingJob.sessionId,
+                pendingJob.assistantMessageId,
+                pendingJob.userMessageId
+              ).then((outcome) => {
+                if (outcome === 'failed') {
+                  setMessages((prev) => [
+                    ...prev,
+                    {
+                      id: `err_${Date.now()}`,
+                      role: 'assistant',
+                      text: 'Something went wrong while generating a response. Please try again in a moment.',
+                    },
+                  ]);
+                }
+              });
+              return;
+            }
+
+            clearPendingChatJob(pendingJob.sessionId);
+          })
+          .catch(() => {
+            clearPendingChatJob(pendingJob.sessionId);
+          })
+          .finally(() => {
+            setLoadingSession(false);
+          });
+      }
     }
   }, [
     isAuthenticated,
+    isBootstrapping,
     loadSession,
+    pollPendingSession,
     refreshSessions,
     requireLoginPrompt,
     router,
@@ -730,6 +1040,9 @@ export function ChatWorkspace({
   }, [activeSessionId, messages.length, pendingAgentPrompt, rightView]);
 
   const handleNewChat = () => {
+    pollTokenRef.current += 1;
+    clearPendingChatJob();
+    setSending(false);
     stopSpeaking();
     setHeaderMenuOpen(false);
     setRightView('chat');
