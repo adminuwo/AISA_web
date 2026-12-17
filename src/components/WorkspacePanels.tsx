@@ -378,23 +378,7 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
 
   return (
     <div className="space-y-5">
-      <div className="text-center">
-        <span
-          className="inline-block rounded-full px-3.5 py-1 text-[11px] font-bold uppercase tracking-wider"
-          style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
-        >
-          {t('planBtnLabel') || 'Plans & Pricing'}
-        </span>
-        <h2
-          className="mt-2.5 text-xl font-extrabold tracking-tight sm:text-2xl"
-          style={{ color: 'var(--text-dark)' }}
-        >
-          Simple, Transparent AISA™ Plans
-        </h2>
-        <p className="mx-auto mt-1 max-w-lg text-xs" style={{ color: 'var(--text-muted)' }}>
-          Start free every day, or unlock Unlimited* AI chats, all 10 Hindi/Hinglish neural voices &amp; higher document limits with instant UPI checkout.
-        </p>
-
+      <div className="relative flex items-center justify-center">
         {/* Monthly / Yearly Toggle */}
         <div
           className="mt-4 inline-flex items-center rounded-full p-1"
@@ -438,11 +422,29 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
             </span>
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            document.getElementById('payment-history-section')?.scrollIntoView({ behavior: 'smooth' });
+          }}
+          title="Payment History"
+          aria-label="Payment History"
+          className="absolute right-0 top-1/2 -translate-y-1/2 rounded-full border px-2.5 py-1.5 text-[11px] font-bold transition hover:opacity-80"
+          style={{
+            background: 'var(--card-bg)',
+            borderColor: 'var(--border-light)',
+            color: 'var(--primary-text)',
+          }}
+        >
+          History
+        </button>
       </div>
 
       {/* Live Usage Meters for Signed-In Users */}
       {isAuthenticated && usage ? (
         <div
+          id="payment-history-section"
           className="aisa-card rounded-3xl p-4 sm:p-5"
           style={{ borderColor: 'var(--border-light)' }}
         >
@@ -753,6 +755,7 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
       {/* Payment History & Receipts */}
       {isAuthenticated && history.length > 0 ? (
         <div
+          id="payment-history-section"
           className="aisa-card rounded-3xl p-4 sm:p-5"
           style={{ borderColor: 'var(--border-light)' }}
         >
