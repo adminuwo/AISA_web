@@ -348,9 +348,9 @@ export default function LoginPage() {
         </p>
       </div>
 
-      {/* Back to Website Pill */}
+      {/* Back to Chat Pill */}
       <Link
-        href="/"
+        href="/chat"
         className="mt-3 inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold shadow-sm transition hover:opacity-90"
         style={{
           background: 'var(--card-bg)',

@@ -53,6 +53,16 @@ export function AppShell({
   const { t } = useLanguage();
 
   const [sidebarOpen, setSidebarOpen] = useState(showSidebarByDefault);
+
+  useEffect(() => {
+    const onCloseMobile = () => {
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('aisa:close-mobile-sidebar', onCloseMobile);
+    return () => window.removeEventListener('aisa:close-mobile-sidebar', onCloseMobile);
+  }, []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeModal, setActiveModal] = useState<'settings' | 'plan' | 'profile' | null>(null);
   const [subModalOpen, setSubModalOpen] = useState(false);
@@ -598,22 +608,20 @@ export function AppShell({
                 >
                   <Menu className="h-5 w-5" style={{ color: 'var(--text-dark)' }} />
                 </button>
-                <div className="hidden sm:block">
-                  <BackButton iconOnly fallbackHref="/" />
-                </div>
+
               </div>
 
               <Link href="/" className="flex items-center gap-2">
                 <img
-                  src="/images/aisa-mark.png"
-                  alt="AISA™ Logo"
+                  src={pathname?.startsWith('/marketplace') ? '/images/aimall-logo.png' : '/images/aisa-mark.png'}
+                  alt={pathname?.startsWith('/marketplace') ? 'AI MALL Logo' : 'AISA™ Logo'}
                   className="h-7 w-7 rounded-lg object-contain"
                 />
                 <span
-                  className="text-base font-extrabold tracking-tight"
+                  className="translate-y-0.5 whitespace-nowrap text-base font-extrabold leading-none tracking-tight"
                   style={{ color: 'var(--text-dark)' }}
                 >
-                  AISA™
+                  {pathname?.startsWith('/marketplace') ? 'AI MALL MARKETPLACE' : 'AISA™'}
                 </span>
               </Link>
 

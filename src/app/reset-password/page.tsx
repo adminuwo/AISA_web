@@ -205,7 +205,7 @@ export default function ResetPasswordPage() {
       </div>
 
       <Link
-        href="/"
+        href="/chat"
         className="mt-6 inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-bold shadow-sm transition hover:opacity-90"
         style={{
           background: 'var(--card-bg)',

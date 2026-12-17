@@ -1527,7 +1527,14 @@ export function ChatWorkspace({
       >
         <button
           type="button"
-          onClick={() => void loadSession(session)}
+          onClick={() => {
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(new Event('aisa:close-mobile-sidebar'));
+              requestAnimationFrame(() => void loadSession(session));
+            } else {
+              void loadSession(session);
+            }
+          }}
           className="flex min-w-0 flex-1 items-center gap-2 text-left font-medium"
         >
           {session.isLocked ? (
