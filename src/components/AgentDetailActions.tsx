@@ -29,7 +29,9 @@ export function AgentDetailActions({
 
   const handleOpenExternal = (url: string, actionLabel: string) => {
     if (!requireLogin(actionLabel)) return;
-    window.open(url, '_blank', 'noopener,noreferrer');
+    const safeUrl = String(url || '').trim();
+    if (!/^https?:\/\//i.test(safeUrl)) return;
+    window.open(safeUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleTryChat = () => {

@@ -52,6 +52,21 @@ function CodeBlock({
   );
 }
 
+function sanitizeMarkdownHref(rawHref?: string): string | null {
+  const trimmed = String(rawHref || '').trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed;
+  try {
+    const parsed = new URL(trimmed);
+    if (['https:', 'http:', 'mailto:'].includes(parsed.protocol)) {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 export function MarkdownMessage({ content }: { content: string }) {
   return (
     <div className="aisa-markdown text-sm leading-relaxed break-words">
@@ -62,11 +77,16 @@ export function MarkdownMessage({ content }: { content: string }) {
             return <CodeBlock className={className}>{children}</CodeBlock>;
           },
           a({ href, children }) {
+            const safeHref = sanitizeMarkdownHref(href);
+            if (!safeHref) {
+              return <span className="font-medium underline">{children}</span>;
+            }
+            const isInternal = safeHref.startsWith('/') || safeHref.startsWith('#');
             return (
               <a
-                href={href}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={safeHref}
+                target={isInternal ? undefined : '_blank'}
+                rel={isInternal ? undefined : 'noopener noreferrer'}
                 className="font-medium underline"
               >
                 {children}

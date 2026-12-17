@@ -28,10 +28,36 @@ const nextConfig: NextConfig = {
     ],
   },
   async headers() {
+    const isProd = process.env.NODE_ENV === "production";
+    const cspDirectives = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://accounts.google.com https://apis.google.com https://appleid.cdn-apple.com https://checkout.razorpay.com",
+      "style-src 'self' 'unsafe-inline' https://accounts.google.com",
+      "img-src 'self' data: blob: https://aisa24.com https://www.aisa24.com https://api.aisa24.com https://aimall24.com https://www.aimall24.com https://aisastorageobject.blob.core.windows.net https://res.cloudinary.com https://lh3.googleusercontent.com https://*.razorpay.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "media-src 'self' data: blob:",
+      "connect-src 'self' https://api.aisa24.com https://aisa24.com https://www.aisa24.com https://aimall24.com https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com https://api.razorpay.com https://lumberjack.razorpay.com https://lumberjack-cx.razorpay.com https://aisastorageobject.blob.core.windows.net" +
+        (isProd ? "" : " http://localhost:* http://127.0.0.1:*"),
+      "frame-src 'self' https://accounts.google.com https://appleid.apple.com https://api.razorpay.com https://checkout.razorpay.com",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self' https://appleid.apple.com https://api.razorpay.com",
+      "frame-ancestors 'self'",
+      ...(isProd ? ["upgrade-insecure-requests"] : []),
+    ].join("; ");
+
     return [
       {
         source: "/(.*)",
         headers: [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: cspDirectives,
+          },
           {
             key: "X-Content-Type-Options",
             value: "nosniff",
@@ -43,6 +69,10 @@ const nextConfig: NextConfig = {
           {
             key: "Referrer-Policy",
             value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(self), microphone=(self), geolocation=()",
           },
         ],
       },
