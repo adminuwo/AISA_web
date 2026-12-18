@@ -61,23 +61,8 @@ export default function SharedChatPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-4xl px-4 py-8">
-        <div className="mb-4">
-          <BackButton fallbackHref="/chat" />
-        </div>
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-              style={{ background: 'var(--pill-bg)', color: 'var(--primary-text)' }}
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              Shared AISA™ Conversation
-            </span>
-            <h1 className="mt-2 text-2xl font-extrabold" style={{ color: 'var(--text-dark)' }}>
-              {title}
-            </h1>
-          </div>
+      <div className="mx-auto max-w-4xl px-4 py-6">
+        <div className="mb-5 flex justify-end">
           <button
             type="button"
             onClick={() => void handleContinue()}
