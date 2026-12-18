@@ -110,6 +110,72 @@ export function trackUnifiedWebEvent({
   }).catch(() => {});
 }
 
+interface UwoTrackerWindow extends Window {
+  UWO?: {
+    trackConversion?: (details: Record<string, unknown>) => Promise<unknown>;
+  };
+  fbq?: (command: string, eventName: string, params?: Record<string, unknown>) => void;
+  gtag?: (command: string, target: string, params?: Record<string, unknown>) => void;
+}
+
+/**
+ * Forwards conversion events (signup / purchase) to UWO Affiliate Tracker, Meta Pixel, and Google tag if present.
+ */
+export function trackWebConversion({
+  eventType,
+  amount = 0,
+  currency = 'INR',
+  orderId,
+  email,
+  name,
+  planId,
+  billingCycle,
+}: {
+  eventType: 'signup' | 'purchase';
+  amount?: number;
+  currency?: string;
+  orderId?: string;
+  email?: string;
+  name?: string;
+  planId?: string;
+  billingCycle?: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  const w = window as UwoTrackerWindow;
+
+  try {
+    void w.UWO?.trackConversion?.({
+      eventType,
+      amount,
+      currency,
+      orderId,
+      email,
+      name,
+      product: 'aisa',
+      paymentGateway: 'Razorpay',
+      metadata: { planId, billingCycle },
+    })?.catch?.(() => {});
+  } catch {
+    // non-blocking
+  }
+
+  try {
+    if (eventType === 'purchase') {
+      w.fbq?.('track', 'Purchase', { value: amount, currency, content_name: planId || 'aisa_plan' });
+      w.gtag?.('event', 'purchase', {
+        transaction_id: orderId,
+        value: amount,
+        currency,
+      });
+    } else if (eventType === 'signup') {
+      w.fbq?.('track', 'CompleteRegistration', { status: true });
+      w.gtag?.('event', 'sign_up', { method: 'email' });
+    }
+  } catch {
+    // non-blocking
+  }
+}
+
 export function useWebPaidPageVisit(
   isOpen: boolean,
   metadata: Record<string, unknown> = {},

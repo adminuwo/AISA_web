@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { trackWebEvent, useWebPaidPageVisit } from '@/lib/firebaseTelemetry';
+import { trackWebConversion, trackWebEvent, useWebPaidPageVisit } from '@/lib/firebaseTelemetry';
 import {
   Activity,
   ArrowLeft,
@@ -331,6 +331,16 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
               plan_id: itemId,
               billing_cycle: billingCycle,
               payment_provider: 'razorpay',
+            });
+            trackWebConversion({
+              eventType: 'purchase',
+              amount: order.amountInr ?? 0,
+              currency: order.currency || 'INR',
+              orderId: response.razorpay_payment_id || order.orderId,
+              email: user?.email,
+              name: user?.name,
+              planId: itemId,
+              billingCycle,
             });
             showPopup({
               type: 'success',

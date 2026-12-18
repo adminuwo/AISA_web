@@ -13,7 +13,7 @@ import {
   setUnauthorizedHandler,
 } from '@/services/apiClient';
 import { logoutCurrentDeviceSession } from '@/services/userWorkspaceApi';
-import { trackWebEvent } from '@/lib/firebaseTelemetry';
+import { trackWebConversion, trackWebEvent } from '@/lib/firebaseTelemetry';
 import {
   getStoredAuthToken,
   getStoredUser,
@@ -412,6 +412,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStoredUser(nextUser);
       setIsAuthenticated(true);
       trackWebEvent('sign_up', { method: 'email' });
+      trackWebConversion({
+        eventType: 'signup',
+        email: cleanEmail,
+        name: payload.name,
+      });
       return { requiresVerification: false, message: data?.message };
     }
 
