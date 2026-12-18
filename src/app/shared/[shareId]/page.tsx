@@ -46,7 +46,7 @@ export default function SharedChatPage() {
   const handleContinue = async () => {
     if (!isAuthenticated) {
       if (shareId) setStoredPendingShareId(shareId);
-      router.push('/signup');
+      router.push('/chat');
       return;
     }
     setContinuing(true);
@@ -85,7 +85,7 @@ export default function SharedChatPage() {
             className="inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:opacity-95 disabled:opacity-50"
             style={{ background: 'var(--primary)' }}
           >
-            <span>{continuing ? 'Opening...' : isAuthenticated ? 'Continue in AISA™' : 'Sign in to Continue'}</span>
+            <span>{continuing ? 'Opening...' : 'Continue in AISA™'}</span>
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
