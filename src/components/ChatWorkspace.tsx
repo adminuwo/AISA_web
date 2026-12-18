@@ -2852,11 +2852,7 @@ export function ChatWorkspace({
                 <X className="h-4 w-4" style={{ color: 'var(--text-muted)' }} />
               </button>
             </div>
-            <p className="mt-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-              {t('sharedChatGateMsg') ||
-                'Anyone with this link can view this conversation and continue it in AISA™.'}
-            </p>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-4 flex gap-2">
               <input
                 type="text"
                 readOnly

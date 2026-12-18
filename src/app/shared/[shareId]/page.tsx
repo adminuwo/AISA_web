@@ -29,6 +29,13 @@ export default function SharedChatPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!shareId || typeof window === 'undefined') return;
+    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+      window.location.href = `com.uwo.aisa://shared/${encodeURIComponent(shareId)}`;
+    }
+  }, [shareId]);
+
+  useEffect(() => {
     if (!shareId) return;
     (async () => {
       try {
