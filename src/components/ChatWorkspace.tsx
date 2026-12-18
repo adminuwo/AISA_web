@@ -2878,6 +2878,67 @@ export function ChatWorkspace({
                 {copiedId === 'share-url' ? '✓' : t('copy') || 'Copy'}
               </button>
             </div>
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`Check out this AISA™ chat: ${shareModalUrl}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                style={{ background: '#25D3661A', borderColor: '#25D36644', color: '#16A34A' }}
+              >
+                WhatsApp
+              </a>
+              <a
+                href={`https://t.me/share/url?url=${encodeURIComponent(shareModalUrl)}&text=${encodeURIComponent('Check out this AISA™ chat')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                style={{ background: '#0088CC1A', borderColor: '#0088CC44', color: '#0284C7' }}
+              >
+                Telegram
+              </a>
+              <a
+                href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareModalUrl)}&text=${encodeURIComponent('Check out this AISA™ chat')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                style={{ background: 'var(--input-bg)', borderColor: 'var(--border-light)', color: 'var(--text-dark)' }}
+              >
+                X / Twitter
+              </a>
+              <a
+                href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareModalUrl)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                style={{ background: '#0A66C21A', borderColor: '#0A66C244', color: '#0A66C2' }}
+              >
+                LinkedIn
+              </a>
+              <a
+                href={`mailto:?subject=${encodeURIComponent('Shared AISA™ Chat')}&body=${encodeURIComponent(shareModalUrl)}`}
+                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                style={{ background: 'var(--input-bg)', borderColor: 'var(--border-light)', color: 'var(--text-dark)' }}
+              >
+                Email
+              </a>
+              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.share({
+                      title: 'Shared AISA™ Chat',
+                      text: 'Check out this AISA™ chat',
+                      url: shareModalUrl,
+                    }).catch(() => {});
+                  }}
+                  className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
+                  style={{ background: 'var(--pill-bg)', borderColor: 'var(--suggestion-border)', color: 'var(--primary-text)' }}
+                >
+                  More Apps
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}

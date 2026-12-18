@@ -94,7 +94,9 @@ export default function SharedChatPage() {
           <div className="space-y-4">
             {messages.map((m, idx) => {
               const isUser = String(m.role) !== 'assistant' && String(m.role) !== 'model';
-              const text = m.content || m.text || m.message || '';
+              const text = (m.content || m.text || m.message || '')
+                .replace(/<aisa_suggestions>[\s\S]*?<\/aisa_suggestions>/gi, '')
+                .trim();
               return (
                 <div key={m._id || m.id || idx} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
                   <div
@@ -113,6 +115,33 @@ export default function SharedChatPage() {
           </div>
         )}
       </div>
+
+      {/* Bottom ChatGPT-style Continue Bar */}
+      {!loading && !error && (
+        <div
+          className="sticky bottom-0 z-20 border-t px-4 py-3 backdrop-blur-md"
+          style={{
+            background: 'var(--surface-glass, rgba(255, 255, 255, 0.88))',
+            borderColor: 'var(--border-light)',
+          }}
+        >
+          <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 rounded-2xl border px-4 py-2.5 shadow-sm" style={{ background: 'var(--card-bg)', borderColor: 'var(--card-border)' }}>
+            <span className="truncate text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>
+              Ask a follow-up or continue this conversation in AISA™...
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleContinue()}
+              disabled={continuing}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-50"
+              style={{ background: 'var(--primary)' }}
+            >
+              <span>{continuing ? 'Opening...' : 'Continue in AISA™'}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
     </AppShell>
   );
 }
