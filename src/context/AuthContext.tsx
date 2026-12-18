@@ -13,6 +13,7 @@ import {
   setUnauthorizedHandler,
 } from '@/services/apiClient';
 import { logoutCurrentDeviceSession } from '@/services/userWorkspaceApi';
+import { trackWebEvent } from '@/lib/firebaseTelemetry';
 import {
   getStoredAuthToken,
   getStoredUser,
@@ -380,6 +381,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(nextUser);
     setStoredUser(nextUser);
     setIsAuthenticated(true);
+    trackWebEvent('login', { method: 'email' });
   };
 
   const signup = async (payload: {
@@ -409,6 +411,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(nextUser);
       setStoredUser(nextUser);
       setIsAuthenticated(true);
+      trackWebEvent('sign_up', { method: 'email' });
       return { requiresVerification: false, message: data?.message };
     }
 
@@ -438,6 +441,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(nextUser);
     setStoredUser(nextUser);
     setIsAuthenticated(true);
+    trackWebEvent('login', { method: 'email' });
   };
 
   const resendEmailOtp = async (email: string) => {
@@ -557,6 +561,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStoredUser(resolvedUser);
     }
     setIsAuthenticated(true);
+    trackWebEvent('login', { method: 'google' });
   };
 
   const signInWithGoogle = async () => {
@@ -671,6 +676,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setStoredUser(result.user);
       }
       setIsAuthenticated(true);
+      trackWebEvent('login', { method: 'apple' });
     } catch (err: unknown) {
       const code = String(
         (err as { error?: string; code?: string })?.error ||
@@ -689,6 +695,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = useCallback(() => {
+    trackWebEvent('logout', {});
     const activeToken = getAuthToken();
     void logoutCurrentDeviceSession(activeToken);
     clearAuthToken();

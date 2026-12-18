@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { trackWebEvent } from '@/lib/firebaseTelemetry';
 import {
   Activity,
   ArrowLeft,
@@ -280,6 +281,12 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
     }
 
     setPayingItemId(itemId);
+    trackWebEvent('begin_checkout', {
+      currency: 'INR',
+      plan_id: itemId,
+      billing_cycle: billingCycle,
+      payment_provider: 'razorpay',
+    });
     try {
       const order = await createRazorpayOrder(itemId, billingCycle);
       const loaded = await loadRazorpayCheckoutScript();
@@ -310,6 +317,14 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
             });
             updateLocalUser({ plan: verified.plan });
             await loadBilling();
+            trackWebEvent('purchase', {
+              transaction_id: response.razorpay_payment_id || order.orderId,
+              currency: 'INR',
+              value: order.amountInr ?? 0,
+              plan_id: itemId,
+              billing_cycle: billingCycle,
+              payment_provider: 'razorpay',
+            });
             showPopup({
               type: 'success',
               title: itemId === 'voice_topup_30' ? 'Voice Top-Up Added!' : 'Plan Upgraded!',
