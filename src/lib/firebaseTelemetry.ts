@@ -23,16 +23,36 @@ export function isFirebaseWebConfigured(): boolean {
   return Boolean(firebaseWebConfig.apiKey && firebaseWebConfig.appId && firebaseWebConfig.projectId);
 }
 
+async function resolveRuntimeFirebaseConfig() {
+  if (isFirebaseWebConfigured()) return firebaseWebConfig;
+  try {
+    const res = await fetch('/api/firebase-config');
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      configured?: boolean;
+      config?: typeof firebaseWebConfig;
+    };
+    if (data?.configured && data.config?.apiKey && data.config?.appId) {
+      return data.config;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 async function getWebAnalytics(): Promise<Analytics | null> {
-  if (typeof window === 'undefined' || !isFirebaseWebConfigured()) return null;
+  if (typeof window === 'undefined') return null;
   if (!analyticsPromise) {
     analyticsPromise = (async () => {
       try {
+        const cfg = await resolveRuntimeFirebaseConfig();
+        if (!cfg) return null;
         const supported = await isSupported();
         if (!supported) return null;
         const app: FirebaseApp = getApps().length
           ? getApps()[0]
-          : initializeApp(firebaseWebConfig);
+          : initializeApp(cfg);
         return getAnalytics(app);
       } catch {
         return null;
