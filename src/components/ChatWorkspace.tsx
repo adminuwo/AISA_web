@@ -2878,66 +2878,60 @@ export function ChatWorkspace({
                 {copiedId === 'share-url' ? '✓' : t('copy') || 'Copy'}
               </button>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
+            <div className="mt-5 grid grid-cols-5 gap-2 text-center">
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(`Check out this AISA™ chat: ${shareModalUrl}`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                style={{ background: '#25D3661A', borderColor: '#25D36644', color: '#16A34A' }}
+                className="flex flex-col items-center gap-1.5 transition hover:opacity-80"
               >
-                WhatsApp
+                <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: '#25D3661A', color: '#16A34A' }}>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M12.04 2a9.93 9.93 0 0 0-8.46 15.16L2 22l4.98-1.54A9.94 9.94 0 1 0 12.04 2Zm5.8 14.12c-.25.7-1.44 1.34-2 1.42-.52.08-1.18.11-1.9-.12-.44-.14-1-.33-1.72-.64-3.03-1.31-5-4.37-5.15-4.57-.15-.2-1.23-1.64-1.23-3.13 0-1.49.78-2.22 1.06-2.52.28-.3.6-.38.8-.38h.58c.19 0 .44-.07.68.52.25.61.85 2.09.92 2.24.08.15.13.33.03.53-.1.2-.15.33-.3.5-.15.18-.31.4-.45.53-.15.15-.3.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.13.66-.08.18-.2.76-.88.96-1.18.2-.3.4-.25.68-.15.28.1 1.76.83 2.06.98.3.15.5.23.58.35.07.13.07.73-.18 1.43Z"/></svg>
+                </span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>WhatsApp</span>
               </a>
               <a
                 href={`https://t.me/share/url?url=${encodeURIComponent(shareModalUrl)}&text=${encodeURIComponent('Check out this AISA™ chat')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                style={{ background: '#0088CC1A', borderColor: '#0088CC44', color: '#0284C7' }}
+                className="flex flex-col items-center gap-1.5 transition hover:opacity-80"
               >
-                Telegram
+                <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: '#0088CC1A', color: '#0284C7' }}>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M9.78 18.65l.28-4.23 7.68-6.92c.34-.31-.07-.46-.52-.19L7.74 13.3 3.64 12c-.88-.25-.89-.86.2-1.3l15.97-6.16c.73-.33 1.43.18 1.15 1.3l-2.72 12.81c-.19.91-.74 1.13-1.5.71L12.6 16.3l-1.99 1.93c-.23.23-.42.42-.83.42Z"/></svg>
+                </span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>Telegram</span>
               </a>
               <a
                 href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(shareModalUrl)}&text=${encodeURIComponent('Check out this AISA™ chat')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                style={{ background: 'var(--input-bg)', borderColor: 'var(--border-light)', color: 'var(--text-dark)' }}
+                className="flex flex-col items-center gap-1.5 transition hover:opacity-80"
               >
-                X / Twitter
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border" style={{ background: 'var(--input-bg)', borderColor: 'var(--border-light)', color: 'var(--text-dark)' }}>
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+                </span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>X</span>
               </a>
               <a
                 href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(shareModalUrl)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                style={{ background: '#0A66C21A', borderColor: '#0A66C244', color: '#0A66C2' }}
+                className="flex flex-col items-center gap-1.5 transition hover:opacity-80"
               >
-                LinkedIn
+                <span className="flex h-11 w-11 items-center justify-center rounded-full" style={{ background: '#0A66C21A', color: '#0A66C2' }}>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-current"><path d="M19 3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14m-.5 15.5v-5.3a3.26 3.26 0 0 0-3.26-3.26c-.85 0-1.84.52-2.28 1.3v-1.11h-2.79v8.37h2.79v-4.93c0-.77.62-1.4 1.39-1.4a1.4 1.4 0 0 1 1.4 1.4v4.93h2.75M6.88 8.56a1.68 1.68 0 0 0 1.68-1.68c0-.93-.75-1.69-1.68-1.69a1.69 1.69 0 0 0-1.69 1.69c0 .93.76 1.68 1.69 1.68m1.39 9.94v-8.37H5.5v8.37h2.77Z"/></svg>
+                </span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>LinkedIn</span>
               </a>
               <a
                 href={`mailto:?subject=${encodeURIComponent('Shared AISA™ Chat')}&body=${encodeURIComponent(shareModalUrl)}`}
-                className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                style={{ background: 'var(--input-bg)', borderColor: 'var(--border-light)', color: 'var(--text-dark)' }}
+                className="flex flex-col items-center gap-1.5 transition hover:opacity-80"
               >
-                Email
+                <span className="flex h-11 w-11 items-center justify-center rounded-full border" style={{ background: 'var(--input-bg)', borderColor: 'var(--border-light)', color: 'var(--text-dark)' }}>
+                  <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth="2"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                </span>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>Email</span>
               </a>
-              {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.share({
-                      title: 'Shared AISA™ Chat',
-                      text: 'Check out this AISA™ chat',
-                      url: shareModalUrl,
-                    }).catch(() => {});
-                  }}
-                  className="rounded-xl border px-3 py-1.5 text-xs font-semibold transition hover:opacity-85"
-                  style={{ background: 'var(--pill-bg)', borderColor: 'var(--suggestion-border)', color: 'var(--primary-text)' }}
-                >
-                  More Apps
-                </button>
-              )}
             </div>
           </div>
         </div>
