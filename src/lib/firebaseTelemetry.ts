@@ -1,7 +1,11 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { Analytics, getAnalytics, isSupported, logEvent, setUserId, setUserProperties } from 'firebase/analytics';
 import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
+
+const UNIFIED_TELEMETRY_ENDPOINT = 'https://uwo24.com/api/telemetry/event';
+const UNIFIED_APP_CODE = 'aisa';
 
 const firebaseWebConfig = {
   apiKey: (process.env.NEXT_PUBLIC_FIREBASE_API_KEY || '').trim(),
@@ -45,9 +49,13 @@ export async function syncWebTelemetryUser(
   if (!analytics) return;
   try {
     const uid = String(user?.id || user?._id || '').trim() || null;
+    const plan = String(user?.plan || (uid ? 'free' : 'guest')).toLowerCase();
+    const userType = uid ? (plan !== 'free' && plan !== 'guest' ? 'paid' : 'free') : 'guest';
     setUserId(analytics, uid);
     setUserProperties(analytics, {
-      plan: String(user?.plan || (uid ? 'free' : 'guest')).toLowerCase(),
+      plan,
+      subscription_plan: plan,
+      user_type: userType,
       platform: 'web',
     });
   } catch {
@@ -67,4 +75,64 @@ export function trackWebEvent(
       // ignore
     }
   });
+}
+
+export function trackUnifiedWebEvent({
+  eventName,
+  userId,
+  sessionId = '',
+  metadata = {},
+}: {
+  eventName: string;
+  userId?: string | number | null;
+  sessionId?: string;
+  metadata?: Record<string, unknown>;
+}): void {
+  if (typeof window === 'undefined' || !eventName) return;
+  const resolvedUserId =
+    userId !== undefined && userId !== null && String(userId).trim()
+      ? String(userId).trim()
+      : 'guest';
+
+  void fetch(UNIFIED_TELEMETRY_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    keepalive: true,
+    body: JSON.stringify({
+      app_code: UNIFIED_APP_CODE,
+      event_name: eventName,
+      user_id: resolvedUserId,
+      platform: 'web',
+      session_id: sessionId,
+      metadata,
+      timestamp: new Date().toISOString(),
+    }),
+  }).catch(() => {});
+}
+
+export function useWebPaidPageVisit(
+  isOpen: boolean,
+  metadata: Record<string, unknown> = {},
+  userId?: string | number | null
+): void {
+  const wasOpenRef = useRef(false);
+  const latestRef = useRef({ metadata, userId });
+
+  useEffect(() => {
+    latestRef.current = { metadata, userId };
+  }, [metadata, userId]);
+
+  useEffect(() => {
+    const active = Boolean(isOpen);
+    if (active && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      trackUnifiedWebEvent({
+        eventName: 'paid_page_visit',
+        userId: latestRef.current.userId,
+        metadata: latestRef.current.metadata,
+      });
+    } else if (!active) {
+      wasOpenRef.current = false;
+    }
+  }, [isOpen]);
 }

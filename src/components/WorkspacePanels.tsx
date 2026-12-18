@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { trackWebEvent } from '@/lib/firebaseTelemetry';
+import { trackWebEvent, useWebPaidPageVisit } from '@/lib/firebaseTelemetry';
 import {
   Activity,
   ArrowLeft,
@@ -237,6 +237,13 @@ export function PlansPanel({ onClose }: { onClose?: () => void }) {
   const [billingData, setBillingData] = useState<BillingPlansResponse | null>(null);
   const [history, setHistory] = useState<PaymentHistoryItem[]>([]);
   const [payingItemId, setPayingItemId] = useState<string | null>(null);
+
+  const telemetryUser = user as { id?: string; _id?: string; email?: string } | null;
+  useWebPaidPageVisit(
+    true,
+    { page_path: '/plans' },
+    telemetryUser?.id || telemetryUser?._id || telemetryUser?.email
+  );
 
   const loadBilling = useCallback(async () => {
     try {
